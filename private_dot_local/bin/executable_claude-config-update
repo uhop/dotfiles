@@ -24,6 +24,7 @@ node "$REPO/install.mjs" --apply
 # leaves settings.json, a file of the checkout, as it is; a plugin moves only when its manifest's
 # version does.
 if command -v claude >/dev/null 2>&1; then
+  claude update
   claude plugin marketplace add apodictum/program-clerk >/dev/null
   claude plugin marketplace update program-clerk
   claude plugin install program-clerk@program-clerk >/dev/null
