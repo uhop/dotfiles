@@ -2,7 +2,7 @@
 # run-tests.sh — pc-curl's waits: a 429's, and an outage's (vault-storage 7as-2, D751, D755).
 #
 # A local server answers each path from a script of answers, the last one repeated, and logs every
-# request; "503:tenant_unavailable" is a 503 whose JSON body names that code, "503:html" the
+# request; "503:tenantUnavailable" is a 503 whose JSON body names that code, "503:html" the
 # balancer's own page. Nothing here reaches a vault.
 #
 # Exit 0 on all-green, 1 on any failure.
@@ -51,19 +51,19 @@ const server = http.createServer((req, res) => {
 server.listen(0, '127.0.0.1', () => process.stdout.write(`${server.address().port}\n`));
 EOF
 scripts='{
-  "/w-unreached": ["503:tenant_unavailable", "200"],
-  "/w-unverified": ["503:verification_unavailable", "200"],
-  "/w-paused": ["503:writes_paused", "200"],
-  "/w-busy": ["503:data_busy", "200"],
-  "/w-maybe": ["503:database_unavailable", "200"],
+  "/w-unreached": ["503:tenantUnavailable", "200"],
+  "/w-unverified": ["503:verificationUnavailable", "200"],
+  "/w-paused": ["503:writesPaused", "200"],
+  "/w-busy": ["503:dataBusy", "200"],
+  "/w-maybe": ["503:databaseUnavailable", "200"],
   "/w-balancer": ["503:html", "200"],
   "/w-gateway": ["502", "200"],
   "/w-implied": ["502", "200"],
-  "/w-hidden": ["503:tenant_unavailable", "200"],
-  "/r-maybe": ["503:database_unavailable", "200"],
+  "/w-hidden": ["503:tenantUnavailable", "200"],
+  "/r-maybe": ["503:databaseUnavailable", "200"],
   "/r-gateway": ["502", "200"],
-  "/rate": ["429:too_many_requests:1", "200"],
-  "/c-joins": ["503:tenant_unavailable", "200"]
+  "/rate": ["429:tooManyRequests:1", "200"],
+  "/c-joins": ["503:tenantUnavailable", "200"]
 }'
 node "$work/server.mjs" "$work/requests" "$scripts" >"$work/port" 2>/dev/null &
 server=$!
@@ -88,7 +88,7 @@ for path in /w-unverified /w-paused /w-busy; do
   [[ $(count "$path") -eq 2 ]] && ok || bad "$path: it applied nothing, so a write goes again (sent=$(count "$path"))"
 done
 out=$(vc /w-maybe -s -X POST -d '{}')
-[[ $(count /w-maybe) -eq 1 && $out == *database_unavailable* ]] && ok ||
+[[ $(count /w-maybe) -eq 1 && $out == *databaseUnavailable* ]] && ok ||
   bad "a write that may have applied is answered at once (sent=$(count /w-maybe))"
 vc /w-balancer -s -X POST -d '{}' >/dev/null
 [[ $(count /w-balancer) -eq 2 ]] && ok || bad "the balancer's own 503 repeats a write (sent=$(count /w-balancer))"
