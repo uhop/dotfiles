@@ -32,9 +32,13 @@
 #   pc-curl /notes/topics/foo.md -X PUT -H 'Content-Type: text/markdown' --data-binary @foo.md
 #   pc-curl /search/simple/ -X POST -H 'Content-Type: application/json' -d '{"query":"docker"}'
 #
+# The key is the Program Clerk plugin's key file,
+# ${XDG_STATE_HOME:-~/.local/state}/program-clerk/key, which the plugin renews
+# weekly, so a copy in the environment is refused after the first renewal.
+#
 # Environment (the old VAULT_API_URL and VAULT_API_TOKEN are read when these are unset):
 #   PROGRAM_CLERK_URL — base URL of the server
-#   PROGRAM_CLERK_KEY — bearer token
+#   PROGRAM_CLERK_KEY — bearer token, read only when there is no key file
 #   PC_CURL_OUTAGE_S — how long an outage is waited out, in seconds (90)
 
 set -uCo pipefail
@@ -47,13 +51,16 @@ if ! command -v curl >/dev/null 2>&1; then
 fi
 
 url=${PROGRAM_CLERK_URL:-${VAULT_API_URL:-}}
-key=${PROGRAM_CLERK_KEY:-${VAULT_API_TOKEN:-}}
-missing=()
-[[ -n $url ]] || missing+=(PROGRAM_CLERK_URL)
-[[ -n $key ]] || missing+=(PROGRAM_CLERK_KEY)
-if ((${#missing[@]})); then
-  names=${missing[*]}
-  echo "pc-curl: set ${names// / and } (or the old VAULT_API_URL and VAULT_API_TOKEN)" >&2
+key_file=${XDG_STATE_HOME:-$HOME/.local/state}/program-clerk/key
+key=
+[[ -r $key_file ]] && read -r key <"$key_file"
+key=${key:-${PROGRAM_CLERK_KEY:-${VAULT_API_TOKEN:-}}}
+problems=()
+[[ -n $url ]] || problems+=('set PROGRAM_CLERK_URL (or the old VAULT_API_URL)')
+[[ -n $key ]] || problems+=("no key in $key_file or PROGRAM_CLERK_KEY: pair this machine with /pc pair in Claude Code")
+if ((${#problems[@]})); then
+  printf -v joined '%s; ' "${problems[@]}"
+  echo "pc-curl: ${joined%; }" >&2
   exit 1
 fi
 

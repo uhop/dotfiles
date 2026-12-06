@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# run-tests.sh — pc-curl's waits: a 429's, and an outage's (vault-storage 7as-2, D751, D755).
+# run-tests.sh — pc-curl's key, the plugin's key file first, and its waits: a 429's, and an outage's
+# (vault-storage 7as-2, D751, D755).
 #
 # A local server answers each path from a script of answers, the last one repeated, and logs every
 # request; "503:tenantUnavailable" is a 503 whose JSON body names that code, "503:html" the
@@ -27,7 +28,7 @@ bad() {
 
 command cat >"$work/server.mjs" <<'EOF'
 import http from 'node:http';
-import {appendFileSync} from 'node:fs';
+import {appendFileSync, writeFileSync} from 'node:fs';
 const scripts = JSON.parse(process.argv[3]);
 const seen = {};
 const server = http.createServer((req, res) => {
@@ -38,6 +39,7 @@ const server = http.createServer((req, res) => {
     const n = (seen[path] = (seen[path] ?? 0) + 1);
     const [status, kind, after] = script[Math.min(n, script.length) - 1].split(':');
     appendFileSync(process.argv[2], `${req.method} ${path}\n`);
+    writeFileSync(`${process.argv[2]}.auth`, req.headers.authorization ?? '');
     const headers = after ? {'Retry-After': after} : {};
     if (kind === 'html') {
       res.writeHead(Number(status), {...headers, 'Content-Type': 'text/html'});
@@ -73,7 +75,7 @@ for _ in $(seq 50); do
 done
 
 export PROGRAM_CLERK_URL="http://127.0.0.1:$(cat "$work/port")" PROGRAM_CLERK_KEY=test-key
-export XDG_RUNTIME_DIR="$work/run"
+export XDG_RUNTIME_DIR="$work/run" XDG_STATE_HOME="$work/state"
 command mkdir -p "$XDG_RUNTIME_DIR"
 marker="$XDG_RUNTIME_DIR/pc-curl-outage-$UID"
 count() { grep -c " $1\$" "$work/requests" 2>/dev/null || echo 0; }
@@ -136,6 +138,22 @@ took=$((($(date +%s%N) - start) / 1000000))
 [[ $took -lt 500 ]] && ok || bad "past the outage's deadline, a call tries once (took=${took}ms)"
 vc /r-gateway -s >/dev/null
 [[ ! -e $marker ]] && ok || bad "an answer ends the outage"
+
+# The key: the Program Clerk plugin's key file, which it renews weekly, then the variable.
+auth() { command cat "$work/requests.auth"; }
+vc /auth -s >/dev/null
+[[ $(auth) == 'Bearer test-key' ]] && ok || bad "with no key file, the variable's key is sent ($(auth))"
+command mkdir -p "$XDG_STATE_HOME/program-clerk"
+printf 'file-key\n' >"$XDG_STATE_HOME/program-clerk/key"
+vc /auth -s >/dev/null
+[[ $(auth) == 'Bearer file-key' ]] && ok || bad "the key file wins over the variable ($(auth))"
+: >"$work/requests.auth"
+PROGRAM_CLERK_KEY='' vc /auth -s >/dev/null
+[[ $(auth) == 'Bearer file-key' ]] && ok || bad "the key file alone is enough ($(auth))"
+command rm -rf "$XDG_STATE_HOME"
+err=$(PROGRAM_CLERK_KEY='' vc /auth -s 2>&1 >/dev/null)
+rc=$?
+[[ $rc -eq 1 && $err == *'/pc pair'* ]] && ok || bad "no key names how to pair the machine (rc=$rc err=$err)"
 
 printf 'pass=%d fail=%d\n' "$pass" "$fail"
 [[ $fail -eq 0 ]]
