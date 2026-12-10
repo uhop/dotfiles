@@ -2,7 +2,8 @@
 # run-tests.sh — playbash's inventory (the `all` group, group arithmetic, and the refusal
 # of every name the inventory does not list), put and get on @self, host-local
 # additions (playbash_local and doctor's check), and Ctrl-C (the section trap, the
-# wrapper's SIGUSR1, the board's choice of host, and the run without a terminal).
+# wrapper's SIGUSR1, the board's choice of host, and the run without a terminal), and the
+# wrapper's pager settings.
 #
 # Installs the source copies of playbash into an isolated HOME with its own inventory and
 # ssh config, and puts a stub ssh first on PATH that logs every call, so a refused host is
@@ -349,6 +350,16 @@ check 'asked for int it names the feature' \
   matches "$(PLAYBASH_WRAP_FEATURES='int other' python3 -u "$wrapper" true 2>&1 | head -1)" '^__playbash_wrap_pid [0-9]+ int$'
 check 'and the playbook does not see the request' \
   matches "$(PLAYBASH_WRAP_FEATURES=int python3 -u "$wrapper" sh -c 'echo "[${PLAYBASH_WRAP_FEATURES-unset}]"' 2>&1)" '\[unset\]'
+repo="$work/repo"
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+git init -q "$repo"
+git -C "$repo" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m 'the first commit'
+git -C "$repo" config core.pager 'read -r _ </dev/tty; cat'
+check 'a command that would page returns through the wrapper' \
+  matches "$(time_limit python3 -u "$wrapper" git -C "$repo" log --oneline -1 </dev/null 2>&1)" 'the first commit'
+check 'every program run there is told not to page' \
+  matches "$(PAGER=less GIT_PAGER=less python3 -u "$wrapper" sh -c 'echo "[$PAGER $GIT_PAGER]"' </dev/null 2>&1)" '\[cat cat\]'
+unset GIT_CONFIG_GLOBAL GIT_CONFIG_NOSYSTEM
 command rm -f "$work/steps.log" "$work/report.jsonl"
 PLAYBASH_LIBS="$source_dir/private_dot_local/libs" STEPS="$work/steps.log" PLAYBASH_HOST=h \
   PLAYBASH_REPORT="$work/report.jsonl" PLAYBASH_WRAP_FEATURES=int \

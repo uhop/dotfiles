@@ -31,6 +31,8 @@
 #      bash group, as a belt-and-braces second cleanup path.
 #   4. Turns SIGUSR1 into a SIGINT for the playbook's process group: the
 #      runner's single Ctrl-C, which ends only the running section.
+#   5. Sets PAGER and GIT_PAGER to cat for the playbook, so nothing it
+#      runs waits in a pager.
 #
 # Deployed via chezmoi to ~/.local/libs/playbash-wrap.py on every managed
 # host. The runner invokes it via:
@@ -90,6 +92,10 @@ except OSError:
 
 pid, fd = pty.fork()
 if pid == 0:
+    # On the pty a pager starts and waits for a key no one sends.
+    # GIT_PAGER beats git's core.pager; PAGER covers the rest.
+    os.environ["PAGER"] = "cat"
+    os.environ["GIT_PAGER"] = "cat"
     try:
         os.execvp(sys.argv[1], sys.argv[1:])
     except OSError as e:
@@ -192,7 +198,7 @@ finally:
 # leaking the entire ssh channel. Closing the master here lets the
 # revoke complete so the child can transition to a zombie and waitpid
 # can reap it. Linux is unaffected either way (master can stay open).
-# See the playbash-debugging vault note for the minimal repro.
+# See the playbash-debugging note for the minimal repro.
 try:
     os.close(fd)
 except OSError:
