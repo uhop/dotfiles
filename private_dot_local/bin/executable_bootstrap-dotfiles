@@ -129,7 +129,8 @@ if (( ${#missing[@]} > 0 )); then
 fi
 
 # Download and run install.sh locally (unattended).
-INSTALL_SH="/tmp/install-dotfiles.sh"
+INSTALL_SH=$(mktemp "${TMPDIR:-/tmp}/install-dotfiles.XXXXXX")
+trap 'command rm -f "$INSTALL_SH"' EXIT
 ansi::out "${INFO}Downloading install.sh...${RESET_ALL}"
 ansi::out "${DIM}  $INSTALL_URL${RESET_ALL}"
 echoRun curl -fsSL -o "$INSTALL_SH" "$INSTALL_URL"

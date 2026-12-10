@@ -99,10 +99,12 @@ dotfiles/                                          # chezmoi source directory
 │   ├── detect-distro.sh                           # bootstrap detection library (§1 identity, §2 capabilities, §3 resolver + pkg_ensure, §4 diagnostics)
 │   └── detect-packages.sh                         # candidate tables: logical capability → ordered mgr:pkg tuples
 │
-├── tests/detect/                                  # unit tests for the detection library
 ├── tests/dir-stack/                               # tests for zpush, zp, zpop, and zdirs
 ├── tests/git-hooks/                               # tests for the secret scan on commit, git am, and merge
-├── tests/playbash/                               # tests for playbash's inventory and targets
+├── tests/pc-curl/                                 # tests for pc-curl's key and its waits on a 429 and an outage
+├── tests/playbash/                                # tests for playbash's inventory and targets
+├── tests/tmp-paths/                               # no deployed script names a fixed file in /tmp
+├── tests/detect/                                  # unit tests for the detection library
 │   ├── run-tests.sh                               # harness; discovers test_*.sh, runs each in a subshell
 │   ├── lib.sh                                     # assert::eq / assert::ok / assert::fail helpers
 │   ├── fixtures/os-release/                       # per-distro /etc/os-release fixtures (11 distros + Silverblue + MicroOS + slim variants)
