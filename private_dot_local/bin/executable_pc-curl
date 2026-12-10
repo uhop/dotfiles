@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# pc-curl — curl wrapper for Program Clerk's REST API (vault-storage D757; the
-# old name, vault-curl, is a link to it).
+# pc-curl — curl wrapper for Program Clerk's REST API (vault-storage D757).
 #
 # Prepends the Authorization header and the server's base URL to the given path,
 # then passes the remaining options through to curl. All flags are curl's.
