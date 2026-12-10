@@ -24,9 +24,9 @@
 
 import {spawn} from 'node:child_process';
 import {randomBytes} from 'node:crypto';
-import {createWriteStream, existsSync, mkdirSync, readFileSync, statSync, unlinkSync} from 'node:fs';
+import {accessSync, constants, createWriteStream, existsSync, mkdirSync, readFileSync, statSync, unlinkSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {join, resolve} from 'node:path';
 
 import {
   COLOR,
@@ -1045,19 +1045,40 @@ async function prepareRemoteJob({playbook, customPath, customPathKind, hostName,
   };
 }
 
-// Build the local-job tuple for an @self run: a makeChild closure that
-// runHost can call, plus a getSidecarText fetcher. Throws if a named
-// playbook does not exist locally — caller decides die vs per-host fail.
-function prepareLocalJob({playbook, command, hostName, sudoPassword}) {
-  if (playbook) {
+// A path runs in place, absolute so a directory's main.sh finds its
+// siblings through $0; a file without its exec bit runs by its #! line, as
+// the executable copy push mode stages on a remote host would.
+function localPlaybookCommand({playbook, customPath, customPathKind, hostName}) {
+  if (!customPath) {
     const playbookPath = join(PLAYBOOK_DIR, `${PLAYBOOK_PREFIX}${playbook}`);
     if (!existsSync(playbookPath)) {
       throw new Error(`local playbook not found: ${playbookPath}`);
     }
+    return [playbookPath];
   }
+  const path = resolve(expandTemplate(customPath, {host: hostName}));
+  const kind = customPathKind ?? validateCustomPlaybookPath(path);
+  if (kind === 'dir') return [join(path, 'main.sh')];
+  try {
+    accessSync(path, constants.X_OK);
+    return [path];
+  } catch {
+    const line = readFileSync(path, 'utf8').split(/\r?\n/, 1)[0];
+    if (!line.startsWith('#!')) {
+      throw new Error(`${path} is not executable and has no #! line`);
+    }
+    return [...line.slice(2).trim().split(/\s+/), path];
+  }
+}
+
+// Build the local-job tuple for an @self run: a makeChild closure that
+// runHost can call, plus a getSidecarText fetcher. Throws if the playbook
+// is not found locally — caller decides die vs per-host fail.
+function prepareLocalJob({playbook, command, customPath, customPathKind, hostName, sudoPassword}) {
+  const [childCmd, ...childArgs] = command
+    ? ['bash', '-c', command]
+    : localPlaybookCommand({playbook, customPath, customPathKind, hostName});
   const reportPath = playbook ? makeReportPath(tmpdir()) : '';
-  const childCmd = command ? 'bash' : join(PLAYBOOK_DIR, `${PLAYBOOK_PREFIX}${playbook}`);
-  const childArgs = command ? ['-c', command] : [];
   const baseEnv = {...process.env, LC_ALL: 'C'};
   if (playbook) {
     baseEnv.PLAYBASH_REPORT = reportPath;
@@ -1193,10 +1214,20 @@ export async function runRemote({
   });
 }
 
-export async function runLocally({playbook, command, hostName, rectHeight, verbose, report, sudoPassword}) {
+export async function runLocally({
+  playbook,
+  command,
+  customPath,
+  customPathKind,
+  hostName,
+  rectHeight,
+  verbose,
+  report,
+  sudoPassword
+}) {
   let job;
   try {
-    job = prepareLocalJob({playbook, command, hostName, sudoPassword});
+    job = prepareLocalJob({playbook, command, customPath, customPathKind, hostName, sudoPassword});
   } catch (err) {
     die(err.message);
   }
@@ -1372,30 +1403,40 @@ export async function runFanout({
       return;
     }
 
+    // Per-host template miss is a "skip" (expected — not every host
+    // has a `./reports/{host}/`); other validation/staging errors are
+    // "fail this host" so other in-flight runs are not affected.
+    const resolvedPath = customPath ? expandTemplate(customPath, {host: slot.name}) : null;
+    if (resolvedPath && !existsSync(resolvedPath)) {
+      board.hostFinished(slot.name, {
+        ok: true, statusWord: 'skipped', events: [], logPath: '', elapsedMs: 0
+      });
+      return;
+    }
+
     const isSelf = await isSelfAddress(slot.address);
     let attempt;
     let pushAttempt = null;
 
     if (isSelf) {
       try {
-        attempt = prepareLocalJob({playbook, command, hostName: slot.name, sudoPassword});
-      } catch {
+        attempt = prepareLocalJob({
+          playbook,
+          command,
+          customPath,
+          customPathKind,
+          hostName: slot.name,
+          sudoPassword
+        });
+      } catch (err) {
         board.hostFinished(slot.name, {
-          ok: false, statusWord: 'no script', events: [], logPath: '', elapsedMs: 0
+          ok: false,
+          statusWord: customPath ? truncateStatus(err.message) : 'no script',
+          events: [], logPath: '', elapsedMs: 0
         });
         return;
       }
     } else {
-      // Per-host template miss is a "skip" (expected — not every host
-      // has a `./reports/{host}/`); other validation/staging errors are
-      // "fail this host" so other in-flight runs are not affected.
-      const resolvedPath = customPath ? expandTemplate(customPath, {host: slot.name}) : null;
-      if (resolvedPath && !existsSync(resolvedPath)) {
-        board.hostFinished(slot.name, {
-          ok: true, statusWord: 'skipped', events: [], logPath: '', elapsedMs: 0
-        });
-        return;
-      }
       try {
         ({attempt, pushAttempt} = await remoteAttempts({
           playbook,

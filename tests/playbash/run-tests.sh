@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # run-tests.sh — playbash's inventory (the `all` group, group arithmetic, and the refusal
-# of every name the inventory does not list), put and get on @self, host-local
-# additions (playbash_local and doctor's check), and Ctrl-C (the section trap, the
-# wrapper's SIGUSR1, the board's choice of host, and the run without a terminal), and the
-# wrapper's pager settings.
+# of every name the inventory does not list), put and get on @self, a path pushed to
+# @self, host-local additions (playbash_local and doctor's check), and Ctrl-C (the section
+# trap, the wrapper's SIGUSR1, the board's choice of host, and the run without a terminal),
+# and the wrapper's pager settings.
 #
 # Installs the source copies of playbash into an isolated HOME with its own inventory and
 # ssh config, and puts a stub ssh first on PATH that logs every call, so a refused host is
@@ -298,6 +298,30 @@ out=$(on_hosts exec inst -- echo exec-ran || true)
 check 'and uses the installed one where it is not' matches "$out" 'exec-ran'
 check 'with nothing pushed' bash -c '! [[ -e $1 ]]' _ "$HOSTS_DIR/inst/.cache/playbash-staging"
 check 'no host left an empty log' bash -c '! find "$1" -name "*.log" -empty | grep -q .' _ "$HOME/.cache/playbash/runs"
+
+printf '=== a path on @self ===\n'
+pushed="$work/pushed"
+mkdir -p "$pushed/tree" "$pushed/inst"
+printf '%s\n' '#!/usr/bin/env bash' 'echo "hello ran on $PLAYBASH_HOST"' >|"$pushed/hello.sh"
+chmod +x "$pushed/hello.sh"
+printf '%s\n' '#!/usr/bin/env bash' 'echo "plain ran on $PLAYBASH_HOST"' >|"$pushed/plain.sh"
+printf '%s\n' '#!/usr/bin/env bash' 'source "$(dirname "$0")/lib.sh"' 'echo "tree ran with $word"' >|"$pushed/tree/main.sh"
+chmod +x "$pushed/tree/main.sh"
+printf '%s\n' 'word=its-sibling' >|"$pushed/tree/lib.sh"
+cp "$pushed/hello.sh" "$pushed/inst/t.sh"
+out=$(on_hosts push @self "$pushed/hello.sh" || true)
+check 'push to @self runs the script here' matches "$out" "hello ran on $self_name"
+out=$(on_hosts push @self "$pushed/plain.sh" || true)
+check 'one without the exec bit runs by its #! line' matches "$out" "plain ran on $self_name"
+out=$(on_hosts push @self "$pushed/tree" || true)
+check 'a directory runs its main.sh, which finds its siblings' matches "$out" 'tree ran with its-sibling'
+out=$(on_hosts run @self "$pushed/hello.sh" || true)
+check 'run with a path on @self does the same' matches "$out" "hello ran on $self_name"
+on_hosts push inst,@self "$pushed/hello.sh" >/dev/null || true
+check 'in a fan-out @self runs it too' said "✓ $self_name hello.sh in"
+check 'beside the other host' said '✓ inst hello.sh in'
+on_hosts push inst,@self "$pushed/{host}/t.sh" >/dev/null || true
+check 'a template with no file for @self skips it' said '1 ok, 1 skipped'
 
 printf '=== Ctrl-C ===\n'
 # A terminal's Ctrl-C reaches a process group whose SIGINT is at its default; a background
