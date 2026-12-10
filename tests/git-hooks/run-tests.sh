@@ -66,6 +66,8 @@ github_token="ghp_$(printf 'a%.0s' {1..36})"
 named_key="vsk_$(printf 'A%.0s' {1..43})"
 pull_key="pcg_$(printf 'P%.0s' {1..43})"
 account_key="pck_$(printf 'a%.0s' {1..8})_$(printf 'b%.0s' {1..30})"
+slack_webhook="https://hooks.slack.com/services/T0123ABCD/B0456EFGH/$(printf 'c%.0s' {1..24})"
+slack_token="xox""b-1234567890-1234567890-$(printf 'd%.0s' {1..24})"
 operator_token=$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')
 
 printf '=== the hook comes from the template'"'"'s hooksPath line ===\n'
@@ -115,6 +117,20 @@ fresh_repo
 printf 'key: %s\n' "$account_key" >account.txt
 git add account.txt
 check 'an account-system key stops it' stopped
+
+printf '=== Slack'"'"'s credentials ===\n'
+fresh_repo
+printf 'url: %s\n' "$slack_webhook" >hook.txt
+git add hook.txt
+check 'a Slack webhook URL stops it' stopped
+fresh_repo
+printf 'token: %s\n' "$slack_token" >token.txt
+git add token.txt
+check 'a Slack token stops it' stopped
+fresh_repo
+printf 'SLACK_TOKEN=xoxb-your-bot-token\nhttps://hooks.slack.com/services/\n' >example.txt
+git add example.txt
+check 'a placeholder and a bare webhook address commit' commit
 
 fresh_repo
 export VAULT_API_TOKEN="$operator_token"
