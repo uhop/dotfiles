@@ -23,18 +23,18 @@ have to remember to run `upd` on six machines every day.
 
 ## Dependencies
 
-| Dependency | Status | Justification |
-|---|---|---|
-| systemd (Linux) | Standard | Every modern Linux server |
-| launchd (macOS) | Standard | Built into macOS |
-| journalctl, systemctl, loginctl | Standard | Part of systemd |
-| launchctl | Standard | Part of macOS |
-| flock | Standard | Part of `util-linux` (cron overlap) |
-| curl | Standard | Only for optional channels (ntfy, Slack) |
-| Node.js | Already required | playbash depends on it |
-| bash 4+ | Already required | All utilities require it |
-| **msmtp** | **External** | Lightweight SMTP relay. No reasonable alternative without writing one. Opt-in — not installed by default. |
-| sendmail (binary) | Via msmtp | `msmtp-mta` provides `/usr/sbin/sendmail` |
+| Dependency                      | Status           | Justification                                                                                             |
+| ------------------------------- | ---------------- | --------------------------------------------------------------------------------------------------------- |
+| systemd (Linux)                 | Standard         | Every modern Linux server                                                                                 |
+| launchd (macOS)                 | Standard         | Built into macOS                                                                                          |
+| journalctl, systemctl, loginctl | Standard         | Part of systemd                                                                                           |
+| launchctl                       | Standard         | Part of macOS                                                                                             |
+| flock                           | Standard         | Part of `util-linux` (cron overlap)                                                                       |
+| curl                            | Standard         | Only for optional channels (ntfy, Slack)                                                                  |
+| Node.js                         | Already required | playbash depends on it                                                                                    |
+| bash 4+                         | Already required | All utilities require it                                                                                  |
+| **msmtp**                       | **External**     | Lightweight SMTP relay. No reasonable alternative without writing one. Opt-in — not installed by default. |
+| sendmail (binary)               | Via msmtp        | `msmtp-mta` provides `/usr/sbin/sendmail`                                                                 |
 
 No other external dependencies.
 
@@ -70,6 +70,7 @@ runs it locally, without ssh. It avoids hardcoding the hostname in timer configs
 making the same command work on every host.
 
 Fleet-wide setup via playbash:
+
 ```bash
 playbash exec all --sudo -- setup-periodic daily \
   "playbash run @self daily --report"
@@ -120,6 +121,7 @@ A built-in target name that resolves to the current host. Supported by
 all subcommands (`run`, `push`, `debug`, `exec`, `put`, `get`).
 
 Behavior:
+
 - Resolves to the actual system hostname for display (reports and status
   lines show the hostname, not "@self").
 - Runs locally, without ssh; no flag needed.
@@ -175,20 +177,21 @@ A `.plist` defines a daemon. `StartCalendarInterval` for scheduling.
 
 ### Scheduler comparison
 
-| | **systemd timers** | **launchd** | **cron** |
-|---|---|---|---|
-| Platform | Linux | macOS | Both |
-| Missed-run recovery | `Persistent=true` (after reboot) | After wake only | None |
-| Failure notification | `OnFailure=` (built-in) | Wrapper needed | Wrapper needed |
-| Overlap protection | Automatic | Automatic | Needs `flock` |
-| Sudo required? | No (user timers + linger) | Yes (system daemons) | No |
-| Runs without login? | Yes (with linger) | Yes (system daemons) | Yes |
+|                      | **systemd timers**               | **launchd**          | **cron**       |
+| -------------------- | -------------------------------- | -------------------- | -------------- |
+| Platform             | Linux                            | macOS                | Both           |
+| Missed-run recovery  | `Persistent=true` (after reboot) | After wake only      | None           |
+| Failure notification | `OnFailure=` (built-in)          | Wrapper needed       | Wrapper needed |
+| Overlap protection   | Automatic                        | Automatic            | Needs `flock`  |
+| Sudo required?       | No (user timers + linger)        | Yes (system daemons) | No             |
+| Runs without login?  | Yes (with linger)                | Yes (system daemons) | Yes            |
 
 ---
 
 ## sudo requirements
 
 **Linux (systemd):** No sudo needed.
+
 - Unit files → `~/.config/systemd/user/` (user-writable).
 - `systemctl --user enable/start` — no sudo.
 - `loginctl enable-linger` (for self) — allowed by default polkit
@@ -197,6 +200,7 @@ A `.plist` defines a daemon. `StartCalendarInterval` for scheduling.
 
 **macOS (launchd):** System daemons are the primary path for always-on
 servers.
+
 - `/Library/LaunchDaemons/`: sudo required to install.
 - `UserName` plist key drops privileges to the target user.
 - Setup utility must explain the sudo requirement before prompting.
@@ -263,12 +267,14 @@ Situations that exit non-zero but benefit from structured detail:
 ### Notification trigger rules
 
 Notify when **any** of:
+
 - Any host exited non-zero
 - Any `action`-level sidecar event (reboot, needs-sudo, stuck-idle, etc.)
 - Any `error`-level sidecar event
 - Optionally: `warn`-level events (off by default to avoid noise)
 
 Silent when:
+
 - All hosts succeeded, no actionable/error events (clean run)
 
 ### Notification content (playbash)
@@ -290,12 +296,12 @@ Answers: "what do I need to do, and on which hosts?"
 Standalone SMTP client. No Mutt dependency — the Homebrew description is
 misleading. Reads a message on stdin, relays to SMTP server.
 
-| Platform | Install |
-|----------|---------|
+| Platform      | Install                       |
+| ------------- | ----------------------------- |
 | Debian/Ubuntu | `apt install msmtp msmtp-mta` |
-| Fedora/RHEL | `dnf install msmtp` |
-| macOS | `brew install msmtp` |
-| Arch | `pacman -S msmtp` |
+| Fedora/RHEL   | `dnf install msmtp`           |
+| macOS         | `brew install msmtp`          |
+| Arch          | `pacman -S msmtp`             |
 
 `msmtp-mta` (Debian) provides `/usr/sbin/sendmail` so systemd's
 `OnFailure=` script and wrappers can use `sendmail` generically.
@@ -307,12 +313,12 @@ Config: `~/.msmtprc`, mode 0600. Supports TLS, multiple accounts,
 
 All use `curl` (standard system tool):
 
-| Channel | How | Notes |
-|---------|-----|-------|
-| ntfy.sh | `curl -d "msg" ntfy.sh/topic` | Self-hosted or free tier |
-| Slack/Discord | `curl -X POST -d '{"text":"msg"}'` | Needs webhook URL |
-| Pushover | `curl --form-string "token=…"` | Mobile push, needs API key |
-| Healthchecks.io | Ping on success; silence = failure | Dead-man's switch |
+| Channel         | How                                | Notes                      |
+| --------------- | ---------------------------------- | -------------------------- |
+| ntfy.sh         | `curl -d "msg" ntfy.sh/topic`      | Self-hosted or free tier   |
+| Slack/Discord   | `curl -X POST -d '{"text":"msg"}'` | Needs webhook URL          |
+| Pushover        | `curl --form-string "token=…"`     | Mobile push, needs API key |
+| Healthchecks.io | Ping on success; silence = failure | Dead-man's switch          |
 
 ### msmtp is a prerequisite
 
@@ -394,11 +400,11 @@ The `--time` option is removed — time is part of the schedule string.
 
 ### When (required, first word of schedule)
 
-| Format | Meaning | Examples |
-|--------|---------|---------|
+| Format  | Meaning              | Examples                 |
+| ------- | -------------------- | ------------------------ |
 | `HH:MM` | Specific time of day | `4:00`, `04:00`, `23:30` |
-| `Nh` | Every N hours | `4h`, `12h`, `1h` |
-| `Nm` | Every N minutes | `15m`, `30m` |
+| `Nh`    | Every N hours        | `4h`, `12h`, `1h`        |
+| `Nm`    | Every N minutes      | `15m`, `30m`             |
 
 Leading zero optional: `4:00` = `04:00`.
 
@@ -414,20 +420,20 @@ Defaults to every day when omitted.
 **Day names** — canonical 2-character, lowercase:
 
 | `mo` | `tu` | `we` | `th` | `fr` | `sa` | `su` |
-|------|------|------|------|------|------|------|
+| ---- | ---- | ---- | ---- | ---- | ---- | ---- |
 
 3-character aliases accepted: `mon`, `tue`, `wed`, `thu`, `fri`, `sat`,
 `sun`. Canonical output always uses 2-char form.
 
 **Day-of-week combinators:**
 
-| Format | Meaning | Example |
-|--------|---------|---------|
-| `mo` | Single day | Monday |
-| `mo-fr` | Range (inclusive) | Monday through Friday |
-| `mo,we,fr` | List | Monday, Wednesday, Friday |
-| `mo-we,fr` | Mixed | Mon-Wed and Friday |
-| `sa-mo` | Wrap-around range | Sat, Sun, Mon |
+| Format     | Meaning           | Example                   |
+| ---------- | ----------------- | ------------------------- |
+| `mo`       | Single day        | Monday                    |
+| `mo-fr`    | Range (inclusive) | Monday through Friday     |
+| `mo,we,fr` | List              | Monday, Wednesday, Friday |
+| `mo-we,fr` | Mixed             | Mon-Wed and Friday        |
+| `sa-mo`    | Wrap-around range | Sat, Sun, Mon             |
 
 Wrap-around ranges are detected when the start day index exceeds the end
 day index (sa=6 > mo=1). Expanded as: start through Sunday, then Monday
@@ -435,11 +441,11 @@ through end.
 
 **Day-of-month:**
 
-| Format | Meaning |
-|--------|---------|
-| `1` | 1st of month |
-| `15` | 15th of month |
-| `1,15` | 1st and 15th |
+| Format | Meaning       |
+| ------ | ------------- |
+| `1`    | 1st of month  |
+| `15`   | 15th of month |
+| `1,15` | 1st and 15th  |
 
 Numbers 1-31 in the day spec are interpreted as days of month. Context
 is unambiguous: day names are always letters, days of month are always
@@ -483,27 +489,27 @@ setup-periodic odd "4:00 we,sa-su" "odd-schedule-task"
 
 **systemd (OnCalendar):**
 
-| Schedule | OnCalendar value |
-|----------|-----------------|
-| `4:00` | `*-*-* 04:00:00` |
-| `4:00 mo-sa` | `Mon..Sat *-*-* 04:00:00` |
-| `4:00 su` | `Sun *-*-* 04:00:00` |
-| `4h` | `*-*-* 0/4:00:00` |
-| `4h mo-fr` | `Mon..Fri *-*-* 0/4:00:00` |
-| `15m` | `*-*-* *:0/15:00` |
-| `4:00 1,15` | `*-*-01,15 04:00:00` |
+| Schedule           | OnCalendar value                             |
+| ------------------ | -------------------------------------------- |
+| `4:00`             | `*-*-* 04:00:00`                             |
+| `4:00 mo-sa`       | `Mon..Sat *-*-* 04:00:00`                    |
+| `4:00 su`          | `Sun *-*-* 04:00:00`                         |
+| `4h`               | `*-*-* 0/4:00:00`                            |
+| `4h mo-fr`         | `Mon..Fri *-*-* 0/4:00:00`                   |
+| `15m`              | `*-*-* *:0/15:00`                            |
+| `4:00 1,15`        | `*-*-01,15 04:00:00`                         |
 | `4:00 mo-fr` + `1` | Two `OnCalendar=` lines (multiple supported) |
 
 **launchd (StartCalendarInterval / StartInterval):**
 
-| Schedule | Mechanism |
-|----------|-----------|
-| `4:00 mo-sa` | 6 dicts: Weekday 1-6, Hour 4, Minute 0 |
-| `4h` | 6 dicts: Hour 0/4/8/12/16/20, Minute 0 |
-| `4h mo-fr` | 30 dicts: 5 days x 6 hours |
-| `15m` | `StartInterval=900` (not calendar-aligned) |
-| `4:00 1` | 1 dict: Day 1, Hour 4, Minute 0 |
-| Mixed week+month | Separate dicts for each type |
+| Schedule         | Mechanism                                  |
+| ---------------- | ------------------------------------------ |
+| `4:00 mo-sa`     | 6 dicts: Weekday 1-6, Hour 4, Minute 0     |
+| `4h`             | 6 dicts: Hour 0/4/8/12/16/20, Minute 0     |
+| `4h mo-fr`       | 30 dicts: 5 days x 6 hours                 |
+| `15m`            | `StartInterval=900` (not calendar-aligned) |
+| `4:00 1`         | 1 dict: Day 1, Hour 4, Minute 0            |
+| Mixed week+month | Separate dicts for each type               |
 
 **Sub-hour intervals with day filter on macOS:** Rejected. Sub-hour
 intervals (`Nm` where N < 60) cannot combine with day-of-week on

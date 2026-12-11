@@ -27,11 +27,11 @@ One shared library: **`.chezmoitemplates/detect-distro.sh`** in the chezmoi repo
 
 It is consumed in three ways:
 
-| Consumer | How it gets the lib |
-|---|---|
+| Consumer                                                    | How it gets the lib                                                                                                                                                                                                                                                                    |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `bootstrap-dotfiles` (runs before any chezmoi state exists) | Inlined into the generated install heredoc at script-gen time. Bootstrap reads the file from its own repo checkout when run as `./bootstrap-dotfiles`; when run via `curl \| bash`, it fetches from `raw.githubusercontent.com/uhop/dotfiles/main/.chezmoitemplates/detect-distro.sh`. |
-| `.chezmoi.toml.tmpl` | `{{ includeTemplate "detect-distro.sh" . }}` fed to `output` / parsed via a small `jq` wrapper. Run at chezmoi-init time; results stored as `.pkgManager`, `.distroFamily`, `.isImmutable`, etc. |
-| `run_onchange_*` scripts | `{{ template "detect-distro.sh" . }}` inlined at chezmoi-apply time. Runs fresh each apply — cheap. |
+| `.chezmoi.toml.tmpl`                                        | `{{ includeTemplate "detect-distro.sh" . }}` fed to `output` / parsed via a small `jq` wrapper. Run at chezmoi-init time; results stored as `.pkgManager`, `.distroFamily`, `.isImmutable`, etc.                                                                                       |
+| `run_onchange_*` scripts                                    | `{{ template "detect-distro.sh" . }}` inlined at chezmoi-apply time. Runs fresh each apply — cheap.                                                                                                                                                                                    |
 
 `.chezmoitemplates/` is exactly designed for this: reusable fragments, single file, no duplication.
 
@@ -108,7 +108,7 @@ detect::report_json               # same as JSON; used by bootstrap's --dry-run 
 
 ### 3.4 Package-name resolution (sniff names, not just managers)
 
-The library doesn't just detect *which* pkg manager is available — for any logical need, it **probes candidate names against the available manager(s)** and picks the first that exists. This is the core loop:
+The library doesn't just detect _which_ pkg manager is available — for any logical need, it **probes candidate names against the available manager(s)** and picks the first that exists. This is the core loop:
 
 ```
 resolve(capability):
@@ -160,14 +160,15 @@ CANDIDATES[git_lfs]="
 ```
 
 Ordering rules (guidelines, not absolute):
+
 1. **Native pkg manager of the detected family first** (apt on debian-family, dnf on rhel-family, etc.) — least friction, integrates with system updates.
 2. **Universal secondary** — Homebrew. Works on any Linux with build tools, keeps current versions, avoids EPEL/PPA juggling.
 3. **Sandboxed / app-store tertiary** — scope differs per manager (see §3.10):
    - **flatpak** — GUI applications only in practice. Not listed in CLI-tool candidates.
-   - **snap** — mixed. Canonical ships many CLI tools here (`lxd`, `kubectl`, `multipass`, `microk8s`, `yq`, etc.), sometimes as the *only* supported path on Ubuntu. Listed in CLI candidates when it's the canonical source; opt-in-gated because auto-refresh is polarizing.
+   - **snap** — mixed. Canonical ships many CLI tools here (`lxd`, `kubectl`, `multipass`, `microk8s`, `yq`, etc.), sometimes as the _only_ supported path on Ubuntu. Listed in CLI candidates when it's the canonical source; opt-in-gated because auto-refresh is polarizing.
 4. **Scripted install as last resort** — tar/zip from GitHub releases via `install-artifact`, etc. Captured as a separate candidate type (see below).
 
-**Scope note**: the bootstrap-dotfiles domain is overwhelmingly CLI tools (editors, multiplexers, shell utilities, build toolchains). Practically every candidate list we write lands in ranks 1-2-4 above; rank 3 exists so the library *can* resolve GUI packages when users extend the table, not because bootstrap installs GUI apps itself.
+**Scope note**: the bootstrap-dotfiles domain is overwhelmingly CLI tools (editors, multiplexers, shell utilities, build toolchains). Practically every candidate list we write lands in ranks 1-2-4 above; rank 3 exists so the library _can_ resolve GUI packages when users extend the table, not because bootstrap installs GUI apps itself.
 
 ### 3.5 Multi-manager fallback and alternate-source candidates
 
@@ -227,18 +228,19 @@ CANDIDATES[bat]="
 
 Availability queries are not free. Real costs observed:
 
-| Manager | Cold query | Hot query | Notes |
-|---|---|---|---|
-| apt-cache show | 10-50 ms | <5 ms | Needs `apt update` run at least once; we should run it once early in bootstrap |
-| dnf info | 1-3 s (metadata sync) | 50-100 ms | `dnf makecache` upfront |
-| zypper info | 500 ms | 100 ms | |
-| pacman -Si | 200 ms | 50 ms | `pacman -Sy` upfront |
-| apk info | fast | fast | `apk update` upfront |
-| brew info --json | 200-400 ms | 200-400 ms | No offline cache |
-| snap info | 200 ms | 200 ms | Network required |
-| flatpak remote-info | 300-500 ms | 300-500 ms | Network required |
+| Manager             | Cold query            | Hot query  | Notes                                                                          |
+| ------------------- | --------------------- | ---------- | ------------------------------------------------------------------------------ |
+| apt-cache show      | 10-50 ms              | <5 ms      | Needs `apt update` run at least once; we should run it once early in bootstrap |
+| dnf info            | 1-3 s (metadata sync) | 50-100 ms  | `dnf makecache` upfront                                                        |
+| zypper info         | 500 ms                | 100 ms     |                                                                                |
+| pacman -Si          | 200 ms                | 50 ms      | `pacman -Sy` upfront                                                           |
+| apk info            | fast                  | fast       | `apk update` upfront                                                           |
+| brew info --json    | 200-400 ms            | 200-400 ms | No offline cache                                                               |
+| snap info           | 200 ms                | 200 ms     | Network required                                                               |
+| flatpak remote-info | 300-500 ms            | 300-500 ms | Network required                                                               |
 
 Rules:
+
 - **Library performs exactly one metadata refresh per manager per bootstrap run** (idempotent flag file in `$XDG_CACHE_HOME/dotfiles-detect/`). Subsequent probes hit the cache.
 - **Per-query memoization in-process** via associative array keyed by `mgr:name`. Results persist for the life of the shell.
 - **`--offline` mode** skips metadata refresh; resolution falls back to already-installed detection only (`pkg_has` instead of `pkg_avail`). Useful for airgapped hosts.
@@ -248,21 +250,21 @@ Rules:
 
 Every pkg manager we care about accepts multiple package names in a single invocation. On cold caches — and especially for managers with per-call network cost like brew/snap — batching collapses N round-trips into 1.
 
-| Manager | Bulk availability | Bulk installed-check | Notes |
-|---|---|---|---|
-| apt | `apt-cache show X Y Z` or `apt-cache policy X Y Z` | `dpkg-query -W -f='${Package}\t${Version}\n' X Y Z` | dpkg-query is the fastest installed-check on Debian |
-| dnf / dnf5 | `dnf info X Y Z` or `dnf list --available X Y Z` | `rpm -q X Y Z` | `rpm -q` is cheap and needs no metadata |
-| zypper | `zypper --xmlout info X Y Z` or `zypper search -x X Y Z` | `rpm -q X Y Z` | XML output is parseable |
-| pacman | `pacman -Si X Y Z` | `pacman -Q X Y Z` | both bulk-capable |
-| apk | `apk search -e X -e Y -e Z` or `apk policy X Y Z` | `apk info -e X Y Z` | `-e` = exact match |
-| brew | `brew info --json=v2 X Y Z` | `brew list X Y Z` (exit nonzero if any missing) | **biggest win** — per-call cost 200-400ms, batched ~same for N names |
-| snap | `snap info X Y Z` | `snap list X Y Z` | network-per-call; batching collapses to one round-trip |
-| flatpak | **no bulk `remote-info`** — workaround: `flatpak search <term>` and filter locally, or enumerate via `flatpak remote-ls flathub` once and cache | `flatpak list --columns=application` (single call, returns everything; filter locally) | flatpak is the outlier; treat as cache-everything-once |
-| npm | `npm view X Y Z version` | `npm ls -g --depth=0 --json` (single call, all globals) | |
-| pip | — (no bulk search) | `pip list --format=json` (single call, all installed) | |
-| cargo | — (no bulk registry query; `cargo search` takes one term) | `cargo install --list` (single call, all installed) | |
-| go | — | `ls $GOBIN` (single call) | `go install` has no registry-side query; we treat `go:*` candidates as opportunistic installs, never pre-availability-checked |
-| rpm-ostree | — (query base via `rpm`) | `rpm-ostree status` (single call, layered packages) | |
+| Manager    | Bulk availability                                                                                                                               | Bulk installed-check                                                                   | Notes                                                                                                                         |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| apt        | `apt-cache show X Y Z` or `apt-cache policy X Y Z`                                                                                              | `dpkg-query -W -f='${Package}\t${Version}\n' X Y Z`                                    | dpkg-query is the fastest installed-check on Debian                                                                           |
+| dnf / dnf5 | `dnf info X Y Z` or `dnf list --available X Y Z`                                                                                                | `rpm -q X Y Z`                                                                         | `rpm -q` is cheap and needs no metadata                                                                                       |
+| zypper     | `zypper --xmlout info X Y Z` or `zypper search -x X Y Z`                                                                                        | `rpm -q X Y Z`                                                                         | XML output is parseable                                                                                                       |
+| pacman     | `pacman -Si X Y Z`                                                                                                                              | `pacman -Q X Y Z`                                                                      | both bulk-capable                                                                                                             |
+| apk        | `apk search -e X -e Y -e Z` or `apk policy X Y Z`                                                                                               | `apk info -e X Y Z`                                                                    | `-e` = exact match                                                                                                            |
+| brew       | `brew info --json=v2 X Y Z`                                                                                                                     | `brew list X Y Z` (exit nonzero if any missing)                                        | **biggest win** — per-call cost 200-400ms, batched ~same for N names                                                          |
+| snap       | `snap info X Y Z`                                                                                                                               | `snap list X Y Z`                                                                      | network-per-call; batching collapses to one round-trip                                                                        |
+| flatpak    | **no bulk `remote-info`** — workaround: `flatpak search <term>` and filter locally, or enumerate via `flatpak remote-ls flathub` once and cache | `flatpak list --columns=application` (single call, returns everything; filter locally) | flatpak is the outlier; treat as cache-everything-once                                                                        |
+| npm        | `npm view X Y Z version`                                                                                                                        | `npm ls -g --depth=0 --json` (single call, all globals)                                |                                                                                                                               |
+| pip        | — (no bulk search)                                                                                                                              | `pip list --format=json` (single call, all installed)                                  |                                                                                                                               |
+| cargo      | — (no bulk registry query; `cargo search` takes one term)                                                                                       | `cargo install --list` (single call, all installed)                                    |                                                                                                                               |
+| go         | —                                                                                                                                               | `ls $GOBIN` (single call)                                                              | `go install` has no registry-side query; we treat `go:*` candidates as opportunistic installs, never pre-availability-checked |
+| rpm-ostree | — (query base via `rpm`)                                                                                                                        | `rpm-ostree status` (single call, layered packages)                                    |                                                                                                                               |
 
 ### 3.6.2 Warmup phase — pre-resolve all candidates at once
 
@@ -283,33 +285,33 @@ This turns a typical bootstrap from ~50-100 individual pkg-manager calls (15-20 
 
 **Measured expectation (rough; to verify in PR 1 testing):**
 
-| Scenario | Individual | Batched | Speedup |
-|---|---|---|---|
-| 20 capabilities × 4 candidates, brew-dominated | ~40 × 300ms = 12s | ~1 × 400ms + ~1 × 200ms = 0.6s | ~20× |
-| Same, apt-dominated (cache-hot) | ~40 × 5ms = 200ms | ~1 × 20ms = 20ms | ~10× |
-| Same, dnf-dominated (cache-cold) | ~40 × 100ms = 4s | ~1 × 300ms = 0.3s | ~13× |
-| snap candidates on Ubuntu | 5 × 200ms = 1s | 1 × 250ms = 0.25s | ~4× |
+| Scenario                                       | Individual        | Batched                        | Speedup |
+| ---------------------------------------------- | ----------------- | ------------------------------ | ------- |
+| 20 capabilities × 4 candidates, brew-dominated | ~40 × 300ms = 12s | ~1 × 400ms + ~1 × 200ms = 0.6s | ~20×    |
+| Same, apt-dominated (cache-hot)                | ~40 × 5ms = 200ms | ~1 × 20ms = 20ms               | ~10×    |
+| Same, dnf-dominated (cache-cold)               | ~40 × 100ms = 4s  | ~1 × 300ms = 0.3s              | ~13×    |
+| snap candidates on Ubuntu                      | 5 × 200ms = 1s    | 1 × 250ms = 0.25s              | ~4×     |
 
 ### 3.6.3 Batched installs — default for every manager that supports it
 
-The same managers that accept multiple names on *query* calls accept them on *install* calls:
+The same managers that accept multiple names on _query_ calls accept them on _install_ calls:
 
-| Manager | Batched install | Notes |
-|---|---|---|
-| apt | `sudo apt install -y X Y Z` | native; one dep-resolution pass, one sudo |
-| dnf / dnf5 | `sudo dnf install -y X Y Z` | native |
-| zypper | `sudo zypper install -y X Y Z` | native |
-| pacman | `sudo pacman -S --noconfirm X Y Z` | native |
-| apk | `sudo apk add X Y Z` | native |
-| brew | `brew install X Y Z` | native; shared bottle downloads, one tap-resolution |
-| snap | `sudo snap install X Y Z` | native; one snapd notification cycle |
-| flatpak | `flatpak install -y flathub X Y Z` | native (both `--system` and `--user`) |
-| **`rpm-ostree`** | `sudo rpm-ostree install X Y Z` | **qualitatively important** — see below |
-| **`transactional-update`** | `sudo transactional-update pkg install X Y Z` | same reason as rpm-ostree |
-| cargo | `cargo install X Y Z` | native |
-| npm | `npm install -g X Y Z` | native |
-| pip / pipx | no batch — looped internally | pipx creates one venv per tool by design |
-| go install | no batch — looped internally | `go install` is per-module |
+| Manager                    | Batched install                               | Notes                                               |
+| -------------------------- | --------------------------------------------- | --------------------------------------------------- |
+| apt                        | `sudo apt install -y X Y Z`                   | native; one dep-resolution pass, one sudo           |
+| dnf / dnf5                 | `sudo dnf install -y X Y Z`                   | native                                              |
+| zypper                     | `sudo zypper install -y X Y Z`                | native                                              |
+| pacman                     | `sudo pacman -S --noconfirm X Y Z`            | native                                              |
+| apk                        | `sudo apk add X Y Z`                          | native                                              |
+| brew                       | `brew install X Y Z`                          | native; shared bottle downloads, one tap-resolution |
+| snap                       | `sudo snap install X Y Z`                     | native; one snapd notification cycle                |
+| flatpak                    | `flatpak install -y flathub X Y Z`            | native (both `--system` and `--user`)               |
+| **`rpm-ostree`**           | `sudo rpm-ostree install X Y Z`               | **qualitatively important** — see below             |
+| **`transactional-update`** | `sudo transactional-update pkg install X Y Z` | same reason as rpm-ostree                           |
+| cargo                      | `cargo install X Y Z`                         | native                                              |
+| npm                        | `npm install -g X Y Z`                        | native                                              |
+| pip / pipx                 | no batch — looped internally                  | pipx creates one venv per tool by design            |
+| go install                 | no batch — looped internally                  | `go install` is per-module                          |
 
 #### The rpm-ostree / transactional-update case isn't an optimization — it's correctness
 
@@ -375,10 +377,11 @@ Snap is the one manager where per-package flags vary in the same batch: `lxd` us
 #### Complexity cost
 
 Small and localized:
+
 - `MGR_INSTALL` templates: one token change (`{pkg}` → `{pkgs}`).
 - Dispatcher: a 10-line groupby + loop.
 - Failure isolation: a 10-line fallback loop, reached only on non-zero exit.
-- Confirmation prompt / dry-run report: *simpler* than before — one line per group, not per package.
+- Confirmation prompt / dry-run report: _simpler_ than before — one line per group, not per package.
 - `snap` sub-grouping: handled inside the snap wrapper, invisible elsewhere.
 
 No change to candidate-table authors, consumers, or users.
@@ -387,13 +390,13 @@ No change to candidate-table authors, consumers, or users.
 
 The real numbers depend on cache state, network speed, and package count. Rough expectations to verify in the PR 1 matrix run (where real distros with real timings are already being exercised):
 
-| Scenario | Individual | Batched | Expected speedup |
-|---|---|---|---|
-| apt install × 15 packages | ~5 s (sudo overhead + lock + dep solve each time) | ~1.5 s | ~3× |
-| brew install × 15 (cold, with deps) | ~45 s | ~15 s (shared deps) | ~3× |
-| snap install × 5 (each triggers hooks) | ~30 s | ~10 s | ~3× |
-| rpm-ostree install × 8 (Silverblue) | **N reboots required** — unusable | 1 deployment, 1 reboot | **categorically different** |
-| pipx install × 5 (no-batch — looped) | ~same either way | ~same | 1× (no gain, no loss) |
+| Scenario                               | Individual                                        | Batched                | Expected speedup            |
+| -------------------------------------- | ------------------------------------------------- | ---------------------- | --------------------------- |
+| apt install × 15 packages              | ~5 s (sudo overhead + lock + dep solve each time) | ~1.5 s                 | ~3×                         |
+| brew install × 15 (cold, with deps)    | ~45 s                                             | ~15 s (shared deps)    | ~3×                         |
+| snap install × 5 (each triggers hooks) | ~30 s                                             | ~10 s                  | ~3×                         |
+| rpm-ostree install × 8 (Silverblue)    | **N reboots required** — unusable                 | 1 deployment, 1 reboot | **categorically different** |
+| pipx install × 5 (no-batch — looped)   | ~same either way                                  | ~same                  | 1× (no gain, no loss)       |
 
 If benchmarks show less than ~1.5× on typical cases and no correctness wins on the target distro, we leave the feature available but not used. On rpm-ostree distros, it's always used.
 
@@ -427,13 +430,13 @@ The candidate tables live in `.chezmoitemplates/detect-packages.sh` — a separa
 
 A small table in the library:
 
-| Condition | Override |
-|---|---|
-| `DETECTED_FAMILY=rhel` AND `detect::has_cmd rpm-ostree` AND `detect::is_immutable` | Use rpm-ostree install path; skip `dnf install` |
+| Condition                                                                                    | Override                                            |
+| -------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `DETECTED_FAMILY=rhel` AND `detect::has_cmd rpm-ostree` AND `detect::is_immutable`           | Use rpm-ostree install path; skip `dnf install`     |
 | `DETECTED_FAMILY=suse` AND `detect::has_cmd transactional-update` AND `detect::is_immutable` | Use `transactional-update pkg install`; skip zypper |
-| Any family AND `detect::is_container` AND `init_system=unknown` | Skip systemd-unit steps entirely |
-| Any family AND `!detect::has_ipv6` AND install uses IPv6-default endpoint | Force IPv4 (curl `-4`) |
-| `DETECTED_FAMILY=unknown` AND `detect::pkgmgr != unknown` | Proceed with pkgmgr, warn user, log to report |
+| Any family AND `detect::is_container` AND `init_system=unknown`                              | Skip systemd-unit steps entirely                    |
+| Any family AND `!detect::has_ipv6` AND install uses IPv6-default endpoint                    | Force IPv4 (curl `-4`)                              |
+| `DETECTED_FAMILY=unknown` AND `detect::pkgmgr != unknown`                                    | Proceed with pkgmgr, warn user, log to report       |
 
 Table is data, not `if` cascades — easy to add rows as new variants appear.
 
@@ -447,16 +450,16 @@ detect::pkg_ensure micro_editor
 
 What happens per distro:
 
-| Distro | Resolved candidate | Why |
-|---|---|---|
-| Ubuntu 24.04 | `apt:micro` | apt has 2.0.13, meets min_version 2.0 |
-| Debian 12 | `apt:micro` | apt has 2.0.11 |
-| Debian 11 (oldstable) | `brew:micro` | apt only has 1.x → fails min_version; falls through to brew |
-| Fedora 43 | `dnf:micro` | native package present |
-| Rocky 9 | `brew:micro` | dnf+EPEL ships it, but we verified brew already works here; either is fine — ordering decides |
-| Alpine edge | `apk:micro` *(if added)* or `brew:micro` | candidate list additive |
-| Arch | `pacman:micro` | extra repo |
-| Silverblue | `brew:micro` | `@development-tools` impossible on immutable FS; brew installs into `$HOME`, works |
+| Distro                | Resolved candidate                       | Why                                                                                           |
+| --------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Ubuntu 24.04          | `apt:micro`                              | apt has 2.0.13, meets min_version 2.0                                                         |
+| Debian 12             | `apt:micro`                              | apt has 2.0.11                                                                                |
+| Debian 11 (oldstable) | `brew:micro`                             | apt only has 1.x → fails min_version; falls through to brew                                   |
+| Fedora 43             | `dnf:micro`                              | native package present                                                                        |
+| Rocky 9               | `brew:micro`                             | dnf+EPEL ships it, but we verified brew already works here; either is fine — ordering decides |
+| Alpine edge           | `apk:micro` _(if added)_ or `brew:micro` | candidate list additive                                                                       |
+| Arch                  | `pacman:micro`                           | extra repo                                                                                    |
+| Silverblue            | `brew:micro`                             | `@development-tools` impossible on immutable FS; brew installs into `$HOME`, works            |
 
 The hard-coded `case "$ID"` branches for "where does micro come from on X?" disappear. New distros need at most one candidate-list entry, and if the candidate list already covers their pkg manager they need zero lines.
 
@@ -472,14 +475,14 @@ These two superficially similar sandboxed managers have different scopes in prac
 
 **Snap** — Canonical actively ships CLI tooling via snap, sometimes as the **only supported path on Ubuntu**:
 
-| Tool | Status | Why snap is listed |
-|---|---|---|
-| `lxd` | Canonical's canonical path since 2022 | apt package delegates (§3.10.2); snap is the real source |
-| `kubectl` | Stable snap channel tracked upstream | Ubuntu prefers this over apt's kubernetes-client |
-| `multipass` | Canonical-maintained VM tool | snap-only on Linux |
-| `microk8s` | Canonical-maintained k8s | snap-only |
-| `yq` | Snap track for latest | Ubuntu apt version lags significantly |
-| `core` / `core22` etc. | Runtime bases | required prereq for other snaps |
+| Tool                   | Status                                | Why snap is listed                                       |
+| ---------------------- | ------------------------------------- | -------------------------------------------------------- |
+| `lxd`                  | Canonical's canonical path since 2022 | apt package delegates (§3.10.2); snap is the real source |
+| `kubectl`              | Stable snap channel tracked upstream  | Ubuntu prefers this over apt's kubernetes-client         |
+| `multipass`            | Canonical-maintained VM tool          | snap-only on Linux                                       |
+| `microk8s`             | Canonical-maintained k8s              | snap-only                                                |
+| `yq`                   | Snap track for latest                 | Ubuntu apt version lags significantly                    |
+| `core` / `core22` etc. | Runtime bases                         | required prereq for other snaps                          |
 
 **Design decision**: snap **is listed in default CLI candidate tables** when it's the canonical or only viable source for a capability. Unlike flatpak it's not blanket-excluded. However:
 
@@ -495,6 +498,7 @@ For GUI applications (if the user extends the candidate table with them — e.g.
 - **Auto-refresh friction.** Snap forces it; flatpak doesn't. Dealbreaker for some users.
 
 **Design decision — GUI rank order**: for GUI candidates where multiple ranks match, the library emits a **choice report** rather than silently picking — lists all viable `(mgr, name, version)` tuples and requires either:
+
 - an explicit user preference set via `DETECT_GUI_PREF="native flatpak snap"` (space-separated priority list, defaults to `native flatpak snap`), or
 - an interactive prompt when running on a TTY.
 
@@ -573,12 +577,12 @@ User sees exactly what will happen and why before confirming.
 
 On Ubuntu, several "apt packages" are thin transitional shims that actually invoke snap under the hood. Known cases:
 
-| Package | Shim behavior |
-|---|---|
-| `lxd` | `apt install lxd` installs a deb that calls `snap install lxd` |
-| `chromium-browser` | deb depends on snap; actual install is via snap |
-| `firefox` (Ubuntu 22.04+) | same pattern |
-| `core-tools`-style meta-pkgs | variable per release |
+| Package                      | Shim behavior                                                  |
+| ---------------------------- | -------------------------------------------------------------- |
+| `lxd`                        | `apt install lxd` installs a deb that calls `snap install lxd` |
+| `chromium-browser`           | deb depends on snap; actual install is via snap                |
+| `firefox` (Ubuntu 22.04+)    | same pattern                                                   |
+| `core-tools`-style meta-pkgs | variable per release                                           |
 
 From the library's perspective, `apt-cache show lxd` returns a valid package; `pkg_avail apt lxd` returns true; then `apt install lxd` triggers snap. The resolver has **no reliable way** to detect this pre-install:
 
@@ -619,17 +623,17 @@ macOS has no package manager the library can use as a native primary. Apple's ow
 
 **Derived Darwin-specific behaviors:**
 
-| Probe | Darwin behavior |
-|---|---|
-| `detect::pkgmgr` | `brew` (not `unknown`). If brew isn't installed yet, the bootstrap's `--from-jot` / initial setup path installs it first — same as today's flow. |
-| `detect::sudo_group` | `admin` (Mac's default sudoer group). The `sudo_group` exit table in §9 now explicitly expects `admin` as a valid return value. |
-| `detect::init_system` | `launchd`. All `is_container`/systemd-unit decision rules (§3.8) route to Darwin-specific no-op paths. |
-| `detect::is_immutable` | **false**. macOS's SIP makes `/System` and `/usr` read-only, but brew installs under `/opt/homebrew` (Apple Silicon) or `/usr/local` (Intel) — both writable user-space targets. The immutable-FS probe only triggers for Linux ostree/transactional cases; Darwin returns false unconditionally. |
-| `detect::has_flatpak` / `has_snap` | **always false on Darwin**. Flatpak is Linux-only by design; snap's macOS port was abandoned. Neither is probed further on `uname_s=Darwin`. |
-| Flatpak polkit dispatch (§3.10.1.1) | **skipped entirely** — polkit doesn't exist on macOS. The `detect::has_flatpak_polkit_rule` probe returns false without checking `/usr/local/share/polkit-1/` (which is Linux-only anyway). |
-| `detect::pkg_install` family | always resolves to brew's install/query syntax. No fallback needed. |
-| Cross-family candidate entries | `apt:*`, `dnf:*`, `snap:*`, `flatpak:*` entries in candidate tables are silently unreachable on Darwin — resolver skips them as "manager not available" with no warning (it's not a user-relevant event). |
-| `DETECTED_FAMILY` | `darwin`. Decision rules (§3.8) can test `family_contains darwin` to branch on Mac-only paths — e.g., the brew Bundle format for bulk installs differs from Linux brew. |
+| Probe                               | Darwin behavior                                                                                                                                                                                                                                                                                   |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `detect::pkgmgr`                    | `brew` (not `unknown`). If brew isn't installed yet, the bootstrap's `--from-jot` / initial setup path installs it first — same as today's flow.                                                                                                                                                  |
+| `detect::sudo_group`                | `admin` (Mac's default sudoer group). The `sudo_group` exit table in §9 now explicitly expects `admin` as a valid return value.                                                                                                                                                                   |
+| `detect::init_system`               | `launchd`. All `is_container`/systemd-unit decision rules (§3.8) route to Darwin-specific no-op paths.                                                                                                                                                                                            |
+| `detect::is_immutable`              | **false**. macOS's SIP makes `/System` and `/usr` read-only, but brew installs under `/opt/homebrew` (Apple Silicon) or `/usr/local` (Intel) — both writable user-space targets. The immutable-FS probe only triggers for Linux ostree/transactional cases; Darwin returns false unconditionally. |
+| `detect::has_flatpak` / `has_snap`  | **always false on Darwin**. Flatpak is Linux-only by design; snap's macOS port was abandoned. Neither is probed further on `uname_s=Darwin`.                                                                                                                                                      |
+| Flatpak polkit dispatch (§3.10.1.1) | **skipped entirely** — polkit doesn't exist on macOS. The `detect::has_flatpak_polkit_rule` probe returns false without checking `/usr/local/share/polkit-1/` (which is Linux-only anyway).                                                                                                       |
+| `detect::pkg_install` family        | always resolves to brew's install/query syntax. No fallback needed.                                                                                                                                                                                                                               |
+| Cross-family candidate entries      | `apt:*`, `dnf:*`, `snap:*`, `flatpak:*` entries in candidate tables are silently unreachable on Darwin — resolver skips them as "manager not available" with no warning (it's not a user-relevant event).                                                                                         |
+| `DETECTED_FAMILY`                   | `darwin`. Decision rules (§3.8) can test `family_contains darwin` to branch on Mac-only paths — e.g., the brew Bundle format for bulk installs differs from Linux brew.                                                                                                                           |
 
 **Consequence for candidate tables**: every capability needs at least one `brew:*` entry to be resolvable on Darwin. This is already the case in the §3.4 examples (`c_toolchain`, `tmux`, `micro_editor`, `git_lfs`) and should be a candidate-table-author guideline — listed explicitly in the table authoring docs.
 
@@ -643,12 +647,12 @@ macOS has no package manager the library can use as a native primary. Apple's ow
 
 Brew is the one manager that doesn't fit cleanly into "system-scope" or "user-scope." Its actual model:
 
-| Aspect | Behavior |
-|---|---|
-| Prefix | Linux: `/home/linuxbrew/.linuxbrew` (or `linuxbrew` system user on the multi-user install). Apple Silicon: `/opt/homebrew`. Intel Mac: `/usr/local`. |
-| Ownership | **First user to install** becomes the owner of the entire prefix tree (Cellar, bin, var, etc.). No automatic re-sharing. |
-| Readers | **All users** — the prefix is 755 / executable. Any user on the machine can run binaries and libraries installed there. |
-| Writers | **Only the owner.** A second user running `brew install X` will get permission-denied on `Cellar/` writes — or worse, `sudo brew install` which brew actively refuses ("never run brew as root"). |
+| Aspect            | Behavior                                                                                                                                                                                                        |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Prefix            | Linux: `/home/linuxbrew/.linuxbrew` (or `linuxbrew` system user on the multi-user install). Apple Silicon: `/opt/homebrew`. Intel Mac: `/usr/local`.                                                            |
+| Ownership         | **First user to install** becomes the owner of the entire prefix tree (Cellar, bin, var, etc.). No automatic re-sharing.                                                                                        |
+| Readers           | **All users** — the prefix is 755 / executable. Any user on the machine can run binaries and libraries installed there.                                                                                         |
+| Writers           | **Only the owner.** A second user running `brew install X` will get permission-denied on `Cellar/` writes — or worse, `sudo brew install` which brew actively refuses ("never run brew as root").               |
 | Per-user fallback | `$HOME/.linuxbrew` on Linux is technically installable but officially unsupported — bottles are prefix-baked, so a non-default prefix forces source builds for everything. Not viable as an automatic fallback. |
 
 **Implications for the resolver:**
@@ -693,22 +697,22 @@ Homebrew status:
 
 User sees the constraint before install, not after.
 
-**Shared-writer multi-user setup** (outside the scope of this design, but documented for completeness): if a team wants multiple users to install via brew on a Linux box, the canonical setup is to create a `linuxbrew` group, `chgrp -R linuxbrew $(brew --prefix) && chmod -R g+w $(brew --prefix)`, and add target users to that group. That's a manual admin action, not something bootstrap should attempt. The library only *detects* whether the current user can install; it doesn't try to change prefix permissions.
+**Shared-writer multi-user setup** (outside the scope of this design, but documented for completeness): if a team wants multiple users to install via brew on a Linux box, the canonical setup is to create a `linuxbrew` group, `chgrp -R linuxbrew $(brew --prefix) && chmod -R g+w $(brew --prefix)`, and add target users to that group. That's a manual admin action, not something bootstrap should attempt. The library only _detects_ whether the current user can install; it doesn't try to change prefix permissions.
 
 #### 3.10.4 Language package managers and version switchers
 
-`npm i -g`, `pip install --user`, `pipx`, `uv tool`, `cargo install`, `go install` — each of these *could* serve as a fallback manager for CLI tools packaged in their ecosystem (e.g., `tldr` via npm, `httpie` via pipx, `bat`/`ripgrep` via cargo, `lazygit` via go install). In practice they carry a **class of failure mode the resolver can't compensate for**: orphaning by version switchers.
+`npm i -g`, `pip install --user`, `pipx`, `uv tool`, `cargo install`, `go install` — each of these _could_ serve as a fallback manager for CLI tools packaged in their ecosystem (e.g., `tldr` via npm, `httpie` via pipx, `bat`/`ripgrep` via cargo, `lazygit` via go install). In practice they carry a **class of failure mode the resolver can't compensate for**: orphaning by version switchers.
 
 **The problem, concrete cases:**
 
-| Combo | What happens on version bump |
-|---|---|
-| `nvm` + `npm i -g X` | globals live under `$NVM_DIR/versions/node/vX.Y.Z/lib/node_modules`. Switching to a new node version means the globals are gone. `nvm install --reinstall-packages-from=prev` exists but is best-effort, fragile with native modules, and silently skips packages that fail to rebuild. |
-| `pyenv` + `pip install --user` | `~/.local/lib/python3.X/site-packages` — version-specific directory. `python3.12 -> python3.13` orphans everything installed under 3.12. |
-| `uv venv` (project-local) | not the issue — project-scoped. But `uv tool install` persists to `~/.local/share/uv/tools` with an embedded python; if `uv` rebuilds its toolchain, tools may need reinstall. Less bad than pip but not free. |
-| `pipx` | uses per-tool venvs; pipx pins each tool's python independently. **Survives** system python version changes, unlike pip --user. |
-| `rustup` + `cargo install` | binaries go to `$CARGO_HOME/bin` (stable across toolchain switches by default). **Safe.** |
-| `go install` | binaries go to `$GOBIN` (stable across Go version switches). **Safe.** |
+| Combo                          | What happens on version bump                                                                                                                                                                                                                                                            |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `nvm` + `npm i -g X`           | globals live under `$NVM_DIR/versions/node/vX.Y.Z/lib/node_modules`. Switching to a new node version means the globals are gone. `nvm install --reinstall-packages-from=prev` exists but is best-effort, fragile with native modules, and silently skips packages that fail to rebuild. |
+| `pyenv` + `pip install --user` | `~/.local/lib/python3.X/site-packages` — version-specific directory. `python3.12 -> python3.13` orphans everything installed under 3.12.                                                                                                                                                |
+| `uv venv` (project-local)      | not the issue — project-scoped. But `uv tool install` persists to `~/.local/share/uv/tools` with an embedded python; if `uv` rebuilds its toolchain, tools may need reinstall. Less bad than pip but not free.                                                                          |
+| `pipx`                         | uses per-tool venvs; pipx pins each tool's python independently. **Survives** system python version changes, unlike pip --user.                                                                                                                                                         |
+| `rustup` + `cargo install`     | binaries go to `$CARGO_HOME/bin` (stable across toolchain switches by default). **Safe.**                                                                                                                                                                                               |
+| `go install`                   | binaries go to `$GOBIN` (stable across Go version switches). **Safe.**                                                                                                                                                                                                                  |
 
 User's explicit experience, verified against the failure modes: `nvm`-managed node orphans `npm -g` globals on upgrade. Personal policy is to avoid `npm i -g`, prefer system pkg managers or per-project dev-dependency installs. Design should reflect this.
 
@@ -721,6 +725,7 @@ User's explicit experience, verified against the failure modes: `nvm`-managed no
 3. **`uv-tool:` treated like pipx** — stable enough for default candidate lists; verified empirically 2026-04-14 (see below).
 
 4. **Manager registration flags** — each manager registration carries a `volatility` flag:
+
    ```bash
    MGR_VOLATILITY[npm-global]="version-managed"   # orphaned by nvm switch
    MGR_VOLATILITY[pip-user]="version-managed"     # orphaned by python version switch
@@ -732,6 +737,7 @@ User's explicit experience, verified against the failure modes: `nvm`-managed no
    MGR_VOLATILITY[apt]="stable"
    # etc.
    ```
+
    Users opting in to a volatile manager (e.g., `DETECT_ALLOW_NPM_GLOBAL=1`) get a visible warning in the resolver output: `npm-global:tldr:volatile (orphaned on nvm switch)`.
 
 5. **uv-tool volatility verification (2026-04-14).** Empirical test with `uv 0.11.6` on Linux: `uv tool install httpie`, probe venv layout, simulate python removal via rename + `uv python uninstall`, confirm recovery path. See [[logs/2026-04-14-uv-tool-volatility-test]]. Key findings:
@@ -758,13 +764,13 @@ Resolution order: CLI flag > env var > config file > library defaults.
 
 **What can be blacklisted:**
 
-| Category | Example tokens | Blacklistable? |
-|---|---|---|
+| Category               | Example tokens                                                                                                 | Blacklistable?                                                                                                       |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | Native system pkg mgrs | apt, dnf, yum, microdnf, zypper, pacman, apk, xbps, emerge, eopkg, rpm-ostree, transactional-update, pkg (BSD) | **No — hard-refuse with an error.** Blacklisting the only native manager on a distro would leave nothing functional. |
-| Universal secondary | brew | Yes |
-| Sandboxed / app-store | flatpak, snap | Yes |
-| Language-scoped | npm-global, pip-user, pipx, uv-tool, cargo, go-install, gem | Yes |
-| Scripted installers | script | Yes (forces fail-early instead of auto-running `install-artifact` etc.) |
+| Universal secondary    | brew                                                                                                           | Yes                                                                                                                  |
+| Sandboxed / app-store  | flatpak, snap                                                                                                  | Yes                                                                                                                  |
+| Language-scoped        | npm-global, pip-user, pipx, uv-tool, cargo, go-install, gem                                                    | Yes                                                                                                                  |
+| Scripted installers    | script                                                                                                         | Yes (forces fail-early instead of auto-running `install-artifact` etc.)                                              |
 
 `detect::_assert_opt_out_valid` runs at library init: if the user tries to opt out of a native manager, the library exits with:
 
@@ -774,7 +780,7 @@ detect[error]: cannot opt out of native package manager 'apt' — this is the on
 
 Aliases accepted for convenience: `--opt-out npm` matches `npm-global`; `--opt-out pip` matches `pip-user`; `--opt-out uv` matches `uv-tool`. Full alias map, rationale for each manager's default inclusion/exclusion, and worked examples live in the wiki page `Bootstrap-Detection.md` (URL referenced from `--help`, not inlined). See §3.12 for the help-text policy.
 
-**Effect on the resolver**: opted-out managers are removed from `available_managers` at the top of `resolve()`, so candidates referencing them are skipped. If a capability has *no* viable candidate after opt-outs, the resolver emits:
+**Effect on the resolver**: opted-out managers are removed from `available_managers` at the top of `resolve()`, so candidates referencing them are skipped. If a capability has _no_ viable candidate after opt-outs, the resolver emits:
 
 ```
 detect[warn]: capability 'tldr' unresolvable under current opt-outs (--opt-out npm)
@@ -785,7 +791,6 @@ detect[warn]: capability 'tldr' unresolvable under current opt-outs (--opt-out n
 Bootstrap decides whether unresolvable items are fatal (required capability) or skippable (optional capability) — that's a per-capability flag in the candidate table, separate from opt-out.
 
 **Surfaced in the pre-flight report** — report lists opted-out managers explicitly so the user sees exactly what's being excluded before the install phase starts.
-
 
 #### 3.10.5 Implication for the resolver output
 
@@ -860,60 +865,60 @@ This constraint rules out some "obvious" probe implementations and shapes a few 
 
 All of these read world-readable state or query user-scoped tools:
 
-| Probe | Command | sudo? | Notes |
-|---|---|---|---|
-| `/etc/os-release` | `. /etc/os-release` | no | world-readable |
-| `has_cmd` | `command -v X` | no | |
-| `arch` / `uname_s` | `uname -m` / `uname -s` | no | |
-| `init_system` | `ps -p 1 -o comm=` or `readlink /sbin/init` | no | |
-| `has_ipv6` | `ip -6 route get 2606:4700:4700::1111` | no | `ip route get` is unprivileged |
-| `can_reach` | `curl --max-time 5 -sI <url>` | no | **not** ping (needs CAP_NET_RAW) |
-| `is_container` | `systemd-detect-virt -c`, `test -f /.dockerenv`, `$container` env | no | |
-| `is_wsl` | `$WSL_DISTRO_NAME`, `test -d /run/WSL` | no | |
-| `sudo_group` | `getent group wheel sudo admin` | no | user DB is world-readable |
-| `can_sudo_nopasswd` | `sudo -n true 2>/dev/null` | no | tests without using |
-| `locale` | `locale` | no | |
-| `getenforce` | `getenforce` | no | reads `/sys/fs/selinux/enforce`, world-readable |
-| `pkgmgr` | `command -v apt-get dnf ...` | no | |
+| Probe               | Command                                                           | sudo? | Notes                                           |
+| ------------------- | ----------------------------------------------------------------- | ----- | ----------------------------------------------- |
+| `/etc/os-release`   | `. /etc/os-release`                                               | no    | world-readable                                  |
+| `has_cmd`           | `command -v X`                                                    | no    |                                                 |
+| `arch` / `uname_s`  | `uname -m` / `uname -s`                                           | no    |                                                 |
+| `init_system`       | `ps -p 1 -o comm=` or `readlink /sbin/init`                       | no    |                                                 |
+| `has_ipv6`          | `ip -6 route get 2606:4700:4700::1111`                            | no    | `ip route get` is unprivileged                  |
+| `can_reach`         | `curl --max-time 5 -sI <url>`                                     | no    | **not** ping (needs CAP_NET_RAW)                |
+| `is_container`      | `systemd-detect-virt -c`, `test -f /.dockerenv`, `$container` env | no    |                                                 |
+| `is_wsl`            | `$WSL_DISTRO_NAME`, `test -d /run/WSL`                            | no    |                                                 |
+| `sudo_group`        | `getent group wheel sudo admin`                                   | no    | user DB is world-readable                       |
+| `can_sudo_nopasswd` | `sudo -n true 2>/dev/null`                                        | no    | tests without using                             |
+| `locale`            | `locale`                                                          | no    |                                                 |
+| `getenforce`        | `getenforce`                                                      | no    | reads `/sys/fs/selinux/enforce`, world-readable |
+| `pkgmgr`            | `command -v apt-get dnf ...`                                      | no    |                                                 |
 
 Package-manager **queries** (availability, version) are all unprivileged on modern distros:
 
-| Query | Command | sudo? |
-|---|---|---|
-| `pkg_avail` on apt | `apt-cache show X` / `apt-cache policy X` | no |
-| `pkg_avail` on dnf | `dnf info X` | no — uses user cache or system cache if readable |
-| `pkg_avail` on zypper | `zypper info X` / `zypper search X` | no |
-| `pkg_avail` on pacman | `pacman -Si X` | no |
-| `pkg_avail` on apk | `apk info X`, `apk search X` | no |
-| `pkg_avail` on brew | `brew info --json=v2 X` | no (brew refuses sudo by design) |
-| `pkg_avail` on flatpak | `flatpak remote-info flathub X` | no |
-| `pkg_avail` on snap | `snap info X` | no |
-| `pkg_has` (installed?) | `dpkg -s`, `rpm -q`, `pacman -Q`, `apk info -e` | no |
+| Query                  | Command                                         | sudo?                                            |
+| ---------------------- | ----------------------------------------------- | ------------------------------------------------ |
+| `pkg_avail` on apt     | `apt-cache show X` / `apt-cache policy X`       | no                                               |
+| `pkg_avail` on dnf     | `dnf info X`                                    | no — uses user cache or system cache if readable |
+| `pkg_avail` on zypper  | `zypper info X` / `zypper search X`             | no                                               |
+| `pkg_avail` on pacman  | `pacman -Si X`                                  | no                                               |
+| `pkg_avail` on apk     | `apk info X`, `apk search X`                    | no                                               |
+| `pkg_avail` on brew    | `brew info --json=v2 X`                         | no (brew refuses sudo by design)                 |
+| `pkg_avail` on flatpak | `flatpak remote-info flathub X`                 | no                                               |
+| `pkg_avail` on snap    | `snap info X`                                   | no                                               |
+| `pkg_has` (installed?) | `dpkg -s`, `rpm -q`, `pacman -Q`, `apk info -e` | no                                               |
 
 ### 5.2 Probes that must be reworked to avoid sudo
 
 Three probes in the original design would have needed root. Revised approaches:
 
-| Original approach | Problem | Revised |
-|---|---|---|
+| Original approach                       | Problem                                                                                                      | Revised                                                                                                                                                                                                      |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `is_immutable` via `touch /usr/.rwtest` | write to `/usr` needs root; fails silently on permission denial even on writable systems (unprivileged user) | Use **read-only signals**: `findmnt -no OPTIONS /usr \| grep -qw ro` OR `detect::has_cmd rpm-ostree` OR `detect::has_cmd transactional-update` OR `test -f /run/ostree-booted`. Unprivileged, deterministic. |
-| `aa-status --json` | needs root on Ubuntu to read profile list | Best-effort: check `/sys/module/apparmor/parameters/enabled` (world-readable `Y`/`N`). Skip profile enumeration; we don't need it. |
-| `ip link` / interface probing | some fields need root | Not needed — `ip -6 route get` gives the reachability answer we actually want. Don't enumerate interfaces. |
+| `aa-status --json`                      | needs root on Ubuntu to read profile list                                                                    | Best-effort: check `/sys/module/apparmor/parameters/enabled` (world-readable `Y`/`N`). Skip profile enumeration; we don't need it.                                                                           |
+| `ip link` / interface probing           | some fields need root                                                                                        | Not needed — `ip -6 route get` gives the reachability answer we actually want. Don't enumerate interfaces.                                                                                                   |
 
 ### 5.3 Metadata refresh — moved out of the probe phase
 
 Some pkg managers need `sudo` to refresh cached package metadata:
 
-| Manager | Refresh command | sudo? | Query without refresh? |
-|---|---|---|---|
-| apt | `apt-get update` | yes | yes — stale cache still answers `apt-cache show` |
-| dnf | `dnf makecache` | yes | yes — uses user-level cache fallback; may warn |
-| zypper | `zypper refresh` | yes | yes |
-| pacman | `pacman -Sy` | yes | yes — stale sync DB still answers `pacman -Si` |
-| apk | `apk update` | yes | yes on Alpine images (they ship with a usable cache) |
-| brew | `brew update` | no | yes |
-| flatpak | `flatpak update --appstream` | no (--user) | yes |
-| snap | none needed | — | yes |
+| Manager | Refresh command              | sudo?       | Query without refresh?                               |
+| ------- | ---------------------------- | ----------- | ---------------------------------------------------- |
+| apt     | `apt-get update`             | yes         | yes — stale cache still answers `apt-cache show`     |
+| dnf     | `dnf makecache`              | yes         | yes — uses user-level cache fallback; may warn       |
+| zypper  | `zypper refresh`             | yes         | yes                                                  |
+| pacman  | `pacman -Sy`                 | yes         | yes — stale sync DB still answers `pacman -Si`       |
+| apk     | `apk update`                 | yes         | yes on Alpine images (they ship with a usable cache) |
+| brew    | `brew update`                | no          | yes                                                  |
+| flatpak | `flatpak update --appstream` | no (--user) | yes                                                  |
+| snap    | none needed                  | —           | yes                                                  |
 
 **Rule**: the detection library **never runs a refresh**. It queries whatever cache is present. If the cache is empty (fresh container image), a probe may return "unknown"; the resolver treats that as "candidate not viable" and falls through.
 
@@ -974,7 +979,7 @@ Each PR has its own matrix run. Rollback is per-PR.
 - **Where does the lib live in the user's home after install?** Proposal: `~/.local/lib/dotfiles/detect-distro.sh` + `~/.local/lib/dotfiles/detect-packages.sh`, managed by chezmoi via `{{ template "detect-distro.sh" . }}`. One canonical copy each.
 - **Should chezmoi data keys be namespaced (`.detect.*`) or flat (`.distroFamily`)?** Leaning namespaced. Breaks existing `.pkgManager` references; fix call sites in PR 2.
 - **Does `detect::pkg_install` honor `DRY_RUN=1`?** Yes — uniformly. Report mode prints `would install: mgr:name` per resolved capability.
-- **macOS path.** Covered fully in §3.10.3. Brew is the *only* leveragable manager (Apple's tooling isn't a general install surface); it's treated as native, not secondary. Darwin-specific probe returns: `pkgmgr=brew`, `sudo_group=admin`, `init_system=launchd`, `is_immutable=false`, `has_flatpak=false`, `has_snap=false`. Bootstrap on Mac is effectively sudo-free.
+- **macOS path.** Covered fully in §3.10.3. Brew is the _only_ leveragable manager (Apple's tooling isn't a general install surface); it's treated as native, not secondary. Darwin-specific probe returns: `pkgmgr=brew`, `sudo_group=admin`, `init_system=launchd`, `is_immutable=false`, `has_flatpak=false`, `has_snap=false`. Bootstrap on Mac is effectively sudo-free.
 - **Candidate-list maintenance.** Where do new capabilities get added? Proposal: `detect-packages.sh` is the authoritative table; test-matrix runs include a `detect::pkg_resolve` diagnostic pass that lists resolved-vs-unresolved capabilities per distro, caught in PR review.
 - **Snap/flatpak scope.** Flatpak is GUI-only in default candidate tables (§3.10.1). Snap is mixed — listed in default CLI tables when it's the canonical source (`lxd`, `kubectl`, `multipass`, `yq`, etc.), gated behind `DETECT_ALLOW_SNAP=1` opt-in because auto-refresh is polarizing. For GUI capabilities users extend with, flatpak defaults on and snap stays opt-in.
 - **Shim list maintenance.** `APT_SNAP_SHIMS` lives in `detect-packages.sh` (§3.10.2). Needs occasional updates as Ubuntu repackages — catch via matrix run (install a canary shim pkg and check the warning fires) rather than auto-detection.

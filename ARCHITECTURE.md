@@ -223,14 +223,14 @@ run_onchange_before_install-packages.sh.tmpl
 
 ## Chezmoi file naming
 
-| Prefix/Suffix | Meaning | Example |
-|---|---|---|
-| `dot_` | Replaced with `.` | `dot_bashrc` → `.bashrc` |
-| `private_` | Restricted permissions | `private_dot_local` → `.local` (0700) |
-| `executable_` | `chmod +x` | `executable_arx` → `arx` |
-| `.tmpl` | Go template | `executable_cln.tmpl` → `cln` (processed) |
-| `run_onchange_before_` | Runs before apply on content change | Package installer |
-| `run_once_after_` | Runs once after apply | Vim setup |
+| Prefix/Suffix          | Meaning                             | Example                                   |
+| ---------------------- | ----------------------------------- | ----------------------------------------- |
+| `dot_`                 | Replaced with `.`                   | `dot_bashrc` → `.bashrc`                  |
+| `private_`             | Restricted permissions              | `private_dot_local` → `.local` (0700)     |
+| `executable_`          | `chmod +x`                          | `executable_arx` → `arx`                  |
+| `.tmpl`                | Go template                         | `executable_cln.tmpl` → `cln` (processed) |
+| `run_onchange_before_` | Runs before apply on content change | Package installer                         |
+| `run_once_after_`      | Runs once after apply               | Vim setup                                 |
 
 ## Template data
 
@@ -238,27 +238,27 @@ Defined in `.chezmoi.toml.tmpl`.
 
 **Top-level keys** (user identity + high-level flags):
 
-| Variable | Type | Example | Purpose |
-|---|---|---|---|
-| `osFamily` | string | `linux`, `darwin` | Broad OS family (from `.chezmoi.os`) |
-| `codespaces` | bool | `false` | Running in GitHub Codespaces |
-| `hasGui` | bool | `true` | Machine has a GUI |
-| `name`, `email`, `githubUsername` | string | — | User identity |
+| Variable                          | Type   | Example           | Purpose                              |
+| --------------------------------- | ------ | ----------------- | ------------------------------------ |
+| `osFamily`                        | string | `linux`, `darwin` | Broad OS family (from `.chezmoi.os`) |
+| `codespaces`                      | bool   | `false`           | Running in GitHub Codespaces         |
+| `hasGui`                          | bool   | `true`            | Machine has a GUI                    |
+| `name`, `email`, `githubUsername` | string | —                 | User identity                        |
 
 **Sniffed values** under `.detect.*`, populated from the detection library (see `dev-docs/bootstrap-detection-design.md` for the full spec):
 
-| Variable | Type | Example | Purpose |
-|---|---|---|---|
-| `.detect.pkgmgr` | string | `apt`, `dnf`, `pacman`, `apk`, `brew`, … | System package manager |
-| `.detect.family` | string | `debian`, `rhel`, `arch`, `suse`, `darwin`, … | Distro family (normalised) |
-| `.detect.id` | string | `ubuntu`, `fedora`, `ol` | Exact distro ID from `/etc/os-release` |
-| `.detect.idLike` | string | `debian`, `fedora rhel`, … | ID_LIKE tokens, space-separated |
-| `.detect.versionId`, `.detect.name`, `.detect.arch`, `.detect.uname` | string | — | Assorted identity fields |
-| `.detect.initSystem` | string | `systemd`, `launchd`, `openrc`, … | Service manager |
-| `.detect.isImmutable`, `.detect.isContainer`, `.detect.isWsl` | bool | — | Environment flags |
-| `.detect.hasIpv6` | bool | — | Working IPv6 egress |
-| `.detect.sudoGroup`, `.detect.canSudoNopasswd` | string, bool | `sudo` / `wheel` / `admin`, — | Privilege shape |
-| `.detect.hasBrew`, `.detect.hasFlatpak`, `.detect.hasSnap`, `.detect.hasNix` | bool | — | Optional package managers |
+| Variable                                                                     | Type         | Example                                       | Purpose                                |
+| ---------------------------------------------------------------------------- | ------------ | --------------------------------------------- | -------------------------------------- |
+| `.detect.pkgmgr`                                                             | string       | `apt`, `dnf`, `pacman`, `apk`, `brew`, …      | System package manager                 |
+| `.detect.family`                                                             | string       | `debian`, `rhel`, `arch`, `suse`, `darwin`, … | Distro family (normalised)             |
+| `.detect.id`                                                                 | string       | `ubuntu`, `fedora`, `ol`                      | Exact distro ID from `/etc/os-release` |
+| `.detect.idLike`                                                             | string       | `debian`, `fedora rhel`, …                    | ID_LIKE tokens, space-separated        |
+| `.detect.versionId`, `.detect.name`, `.detect.arch`, `.detect.uname`         | string       | —                                             | Assorted identity fields               |
+| `.detect.initSystem`                                                         | string       | `systemd`, `launchd`, `openrc`, …             | Service manager                        |
+| `.detect.isImmutable`, `.detect.isContainer`, `.detect.isWsl`                | bool         | —                                             | Environment flags                      |
+| `.detect.hasIpv6`                                                            | bool         | —                                             | Working IPv6 egress                    |
+| `.detect.sudoGroup`, `.detect.canSudoNopasswd`                               | string, bool | `sudo` / `wheel` / `admin`, —                 | Privilege shape                        |
+| `.detect.hasBrew`, `.detect.hasFlatpak`, `.detect.hasSnap`, `.detect.hasNix` | bool         | —                                             | Optional package managers              |
 
 ## Bootstrap: bootstrap.sh
 

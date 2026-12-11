@@ -38,15 +38,15 @@ The gap is **documentation and conventions**, not code.
 
 ## What jot handles well
 
-| Concern | Status |
-|---|---|
-| Encryption at rest | age via `~/.ssh/age.key` or SSH key pair |
-| Encryption in transit | S3 over HTTPS |
-| Compression | gzip, brotli, xz, zstd, bzip2 (extension-driven) |
-| Upload / download | `jot put` / `jot get` |
-| File listing | `jot list` with optional prefix filter |
-| Cleanup | `jot delete` |
-| Prefix ergonomics | `jot get env` finds `env.gz.age` |
+| Concern               | Status                                           |
+| --------------------- | ------------------------------------------------ |
+| Encryption at rest    | age via `~/.ssh/age.key` or SSH key pair         |
+| Encryption in transit | S3 over HTTPS                                    |
+| Compression           | gzip, brotli, xz, zstd, bzip2 (extension-driven) |
+| Upload / download     | `jot put` / `jot get`                            |
+| File listing          | `jot list` with optional prefix filter           |
+| Cleanup               | `jot delete`                                     |
+| Prefix ergonomics     | `jot get env` finds `env.gz.age`                 |
 
 ## Conventions
 
@@ -85,10 +85,10 @@ This is intentional — S3 has no concept of Unix modes, and silently setting 60
 
 Jot encrypts with the first available key:
 
-| Priority | Encrypt with | Decrypt with |
-|---|---|---|
-| 1 | `~/.ssh/age.key` | `~/.ssh/age.key` |
-| 2 | `~/.ssh/id_rsa.pub` | `~/.ssh/id_rsa` |
+| Priority | Encrypt with        | Decrypt with     |
+| -------- | ------------------- | ---------------- |
+| 1        | `~/.ssh/age.key`    | `~/.ssh/age.key` |
+| 2        | `~/.ssh/id_rsa.pub` | `~/.ssh/id_rsa`  |
 
 ### Same key on all machines (current model)
 
@@ -206,11 +206,11 @@ The value is parsed leniently: leading dots are stripped and multiple dots are c
 
 The existing prefix-matching logic already provides the right behavior:
 
-| Command | Matches | Result |
-|---|---|---|
-| `jot get sys/ssh-config-d` | `ssh-config-d.tar.gz.age` | decrypt → decompress → **extract tar** → directory `ssh-config-d/` |
-| `jot get sys/ssh-config-d.tar` | `ssh-config-d.tar.gz.age` | decrypt → decompress → stop at `.tar` → file `ssh-config-d.tar` |
-| `jot get sys/ssh-config-d.tar.gz` | `ssh-config-d.tar.gz.age` | decrypt → stop at `.tar.gz` → file `ssh-config-d.tar.gz` |
+| Command                           | Matches                   | Result                                                             |
+| --------------------------------- | ------------------------- | ------------------------------------------------------------------ |
+| `jot get sys/ssh-config-d`        | `ssh-config-d.tar.gz.age` | decrypt → decompress → **extract tar** → directory `ssh-config-d/` |
+| `jot get sys/ssh-config-d.tar`    | `ssh-config-d.tar.gz.age` | decrypt → decompress → stop at `.tar` → file `ssh-config-d.tar`    |
+| `jot get sys/ssh-config-d.tar.gz` | `ssh-config-d.tar.gz.age` | decrypt → stop at `.tar.gz` → file `ssh-config-d.tar.gz`           |
 
 The codec chain already peels extensions one at a time and stops when it hits an unrecognized extension. Adding `.tar` as a recognized codec that extracts to a directory makes this work naturally. The "stop point" is wherever the user's prefix ends — longer prefixes peel fewer layers.
 
@@ -336,13 +336,13 @@ Internally:
 
 When the target file already exists, `jot-deploy` must decide what to do. Three strategies, controlled by a flag:
 
-| Mode | Flag | Behavior |
-|---|---|---|
-| **Report** (default) | *(none)* | Compare each file; report which are missing, which differ, which match. Do not write anything. |
-| **Overwrite** | `--apply` | Write all files from the archive, overwriting existing targets. Skip files that are already identical. |
-| **Interactive** | `--interactive` / `-i` | For each differing file, show a diff and prompt: overwrite / skip / open in editor (merge). |
+| Mode                 | Flag                   | Behavior                                                                                               |
+| -------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------ |
+| **Report** (default) | _(none)_               | Compare each file; report which are missing, which differ, which match. Do not write anything.         |
+| **Overwrite**        | `--apply`              | Write all files from the archive, overwriting existing targets. Skip files that are already identical. |
+| **Interactive**      | `--interactive` / `-i` | For each differing file, show a diff and prompt: overwrite / skip / open in editor (merge).            |
 
-The default is **report** (dry-run by nature) — consistent with the project convention that destructive operations default to dry-run with `--apply` to actually execute. This means `jot-deploy sys/myhost` is always safe to run — it shows what *would* change without touching anything. `jot-deploy sys/myhost --apply` does the actual install.
+The default is **report** (dry-run by nature) — consistent with the project convention that destructive operations default to dry-run with `--apply` to actually execute. This means `jot-deploy sys/myhost` is always safe to run — it shows what _would_ change without touching anything. `jot-deploy sys/myhost --apply` does the actual install.
 
 For identical files (content matches), all modes skip the copy and report "unchanged".
 

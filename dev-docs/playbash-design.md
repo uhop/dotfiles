@@ -18,7 +18,7 @@ Companion docs:
 ## Shape
 
 - **Runner**: Node CLI (`~/.local/bin/playbash`), single entrypoint, minimal deps. Handles inventory, connection lifecycle, sidecar collection, live output rendering, and the final summary.
-- **Playbooks**: `bash` scripts at `~/.local/bin/playbash-*`, distributed via chezmoi to every managed host, sourcing `${PLAYBASH_LIBS:-$HOME/.local/libs}/playbash.sh` for the helper API. `PLAYBASH_LIBS` defaults to `~/.local/libs` and is overridable by the runner for upload mode (milestone 16). Playbooks stay readable, debuggable in isolation, and *directly runnable by hand* over plain `ssh` without setting any playbash-specific env vars — sidecar reporting activates only when `$PLAYBASH_REPORT` is set by the runner.
+- **Playbooks**: `bash` scripts at `~/.local/bin/playbash-*`, distributed via chezmoi to every managed host, sourcing `${PLAYBASH_LIBS:-$HOME/.local/libs}/playbash.sh` for the helper API. `PLAYBASH_LIBS` defaults to `~/.local/libs` and is overridable by the runner for upload mode (milestone 16). Playbooks stay readable, debuggable in isolation, and _directly runnable by hand_ over plain `ssh` without setting any playbash-specific env vars — sidecar reporting activates only when `$PLAYBASH_REPORT` is set by the runner.
 - **PTY wrapper**: `~/.local/libs/playbash-wrap.py`, a small Python script the runner spawns on the remote host to allocate a PTY for the playbook and propagate signals back to the bash subtree on disconnect. Replaces the original `script(1)` approach (see [PTY allocation](#pty-allocation) below).
 - **Transport**: plain `ssh` / `rsync` / `sftp`. Connection multiplexing is delegated entirely to the user's existing `~/.ssh/config` (`ControlMaster auto`, `ControlPath ~/.ssh/sockets/%r@%h-%p`, `ControlPersist 5m`). See [Connection management](#connection-management) below.
 
@@ -91,7 +91,7 @@ Without an inventory only `@self` resolves, and `hosts` prints a friendly "no in
 
 ### Self host
 
-The inventory is shared across hosts, so on each managed machine one entry refers to *that* machine. Running a playbook against self via ssh is wasteful (extra hop) and uses a slightly different code path (PTY behavior, environment, sudo whitelisting) than running it directly. The runner has to know which target is "me."
+The inventory is shared across hosts, so on each managed machine one entry refers to _that_ machine. Running a playbook against self via ssh is wasteful (extra hop) and uses a slightly different code path (PTY behavior, environment, sudo whitelisting) than running it directly. The runner has to know which target is "me."
 
 **Detection is runtime, by IP comparison. No config file, no chezmoi templating.**
 
@@ -143,11 +143,11 @@ When the run is cancelled, **every child process across every host must die**. A
 
 1. **Local process registry.** Every spawn that owns its own process group (`detached: true`) registers itself in a `Set` at the top of `runner.js`. The runner installs SIGINT/SIGTERM/SIGHUP handlers on its own process. On a cancel: `process.kill(-child.pid, 'SIGTERM')` for each entry, which hits the entire process group (the spawn must be detached for the negative PID to mean "process group ID"). For `@self` runs, this is the whole story: the playbook's bash leads the group we signal, so it and everything it started get the signal and die.
 
-2. **PTY wrapper signal trap.** For ssh-backed runs, the entry point on the remote side is `playbash-wrap.py`, a small Python wrapper that `pty.fork`s the playbook in the child and runs a poll loop in the parent. The wrapper installs `SIGTERM/SIGHUP/SIGINT/SIGPIPE` handlers that `os.killpg` the PTY child's process group, then exits. *This used to be the only remote cleanup path*, on the theory that killing the local ssh client would cause sshd to SIGHUP its child the way it does on a real connection drop.
+2. **PTY wrapper signal trap.** For ssh-backed runs, the entry point on the remote side is `playbash-wrap.py`, a small Python wrapper that `pty.fork`s the playbook in the child and runs a poll loop in the parent. The wrapper installs `SIGTERM/SIGHUP/SIGINT/SIGPIPE` handlers that `os.killpg` the PTY child's process group, then exits. _This used to be the only remote cleanup path_, on the theory that killing the local ssh client would cause sshd to SIGHUP its child the way it does on a real connection drop.
 
 3. **PID preamble + remote-kill.** That theory falls apart under ssh `ControlMaster` multiplexing. When the local mux client is killed, the master sends a `SSH_MSG_CHANNEL_CLOSE` to sshd but the underlying TCP connection stays alive (the master is still serving other channels and is held by `ControlPersist`). sshd does not synthesize a SIGHUP for what it sees as a clean channel close; the wrapper sees nothing. **Verified on the production fleet 2026-04-11**: a Ctrl+C'd `playbash run all daily` left the wrapper + bash + chezmoi + install-packages.sh + doas subtree alive on every Linux host, holding chezmoi state locks for 8+ minutes until manually killed.
 
-   The fix is for the wrapper to *announce its own PID* to the runner over stdout before doing anything else:
+   The fix is for the wrapper to _announce its own PID_ to the runner over stdout before doing anything else:
 
    ```python
    # In playbash-wrap.py, BEFORE pty.fork:
@@ -158,7 +158,7 @@ When the run is cancelled, **every child process across every host must die**. A
 
    On signal cleanup, the runner does both:
    - `process.kill(-child.pid, 'SIGTERM')` for every local ssh client (existing behavior),
-   - `spawn('ssh', [..., address, '--', 'kill -TERM PID; sleep 0.5; kill -KILL PID'])` for every remote wrapper PID it has on file. These are kicked off in parallel; the signal handler awaits up to 2 seconds for them to complete, then `process.exit(130)`. The fresh ssh channel for the kill *also* multiplexes over the stuck master — the master happily accepts new channels, it's just the existing ones that are stranded.
+   - `spawn('ssh', [..., address, '--', 'kill -TERM PID; sleep 0.5; kill -KILL PID'])` for every remote wrapper PID it has on file. These are kicked off in parallel; the signal handler awaits up to 2 seconds for them to complete, then `process.exit(130)`. The fresh ssh channel for the kill _also_ multiplexes over the stuck master — the master happily accepts new channels, it's just the existing ones that are stranded.
 
    `runHostSingle` and `runFanout` both check a `cleaningUp` flag before their normal `process.exit` calls, so a signal-handler cleanup in flight isn't truncated by the runner's own normal-exit path.
 
@@ -179,7 +179,7 @@ Since 3.8.0, a single Ctrl+C at a live display (the status board, or the single-
 
 Playbooks are expected to already live on the target host, distributed by `chezmoi` to the same conventional locations as everything else: scripts in `~/.local/bin/` and sourced helpers in `~/.local/libs/`. This is the **primary mode**. It mirrors how `upd`, `cln`, and `dcm` are deployed today, and it has two important properties:
 
-- The playbook script is *directly runnable by hand* over plain `ssh` with no environment setup. Helpers are found via `${PLAYBASH_LIBS:-$HOME/.local/libs}/playbash.sh` (the default expands to the chezmoi-managed path). Sidecar reporting is opt-in: if `$PLAYBASH_REPORT` is unset, the helpers print human-readable output and skip the JSON-lines append.
+- The playbook script is _directly runnable by hand_ over plain `ssh` with no environment setup. Helpers are found via `${PLAYBASH_LIBS:-$HOME/.local/libs}/playbash.sh` (the default expands to the chezmoi-managed path). Sidecar reporting is opt-in: if `$PLAYBASH_REPORT` is unset, the helpers print human-readable output and skip the JSON-lines append.
 - Playbash does not need to copy anything for the common case. It only sets a few env vars and runs the script.
 
 A secondary **upload mode** for ad-hoc playbooks not yet in the chezmoi tree shipped in v3 (roadmap milestones 16 + custom playbook paths). See below. Since 3.9.0 it also serves a host that lacks the installed copies.
@@ -197,14 +197,14 @@ For each `(playbook, host)`:
 
 The ssh master is left to `ControlPersist`.
 
-A non-zero exit from the playbook is a hard failure. Warnings and suggested actions are *always* communicated through the sidecar, never through exit codes — this is the explicit lesson from the original ansible discussion.
+A non-zero exit from the playbook is a hard failure. Warnings and suggested actions are _always_ communicated through the sidecar, never through exit codes — this is the explicit lesson from the original ansible discussion.
 
 ### Directory playbooks
 
 A custom playbook path (slash convention) may resolve to either a single file or a **directory**. Directory form is for ad-hoc playbooks that need to ship private helpers — the directory bundles the entry point and its sibling files into one self-contained artifact.
 
 - **Trigger.** The slash-convention path resolves to a directory (`statSync(...).isDirectory()`). This is the only trigger; chezmoi-managed playbooks under `~/.local/bin/playbash-*` remain single-file (a directory there would lose the "runnable by hand over plain `ssh host playbash-foo`" property — directories aren't found by PATH lookup).
-- **Entry point.** Hardcoded convention: `<dir>/main.sh`. Must exist and be a regular *executable* file. The runner validates both at the operator side before any ssh work; failures die fast with `chmod +x <path>` as the actionable hint. The exec bit is required (not silently chmod'd at upload time) so `cd <dir> && ./main.sh` works locally for debugging — same property the single-file convention guarantees, just applied to a dir.
+- **Entry point.** Hardcoded convention: `<dir>/main.sh`. Must exist and be a regular _executable_ file. The runner validates both at the operator side before any ssh work; failures die fast with `chmod +x <path>` as the actionable hint. The exec bit is required (not silently chmod'd at upload time) so `cd <dir> && ./main.sh` works locally for debugging — same property the single-file convention guarantees, just applied to a dir.
 - **Staging.** The entire tree is `tar c | ssh tar x`'d into `~/.cache/playbash-staging/<dirname>/` on the remote. The wrapper and helper library (`playbash-wrap.py`, `playbash.sh`) are staged as siblings at the staging root, shared with single-file pushes — `uploadStagedFiles` does a SHA-256 probe and only re-uploads changed files. The directory subdir itself is `rm -rf`'d before extraction so stale files from a previous push don't linger; `<dirname>` is validated against `[a-zA-Z0-9._-]+` and a small reserved-names set so the unquoted shell command line is injection-safe.
 - **Helpers.** Sibling files in the directory are reachable from `main.sh` via `SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)`. The wrapper exec's `main.sh` by absolute path, so `$0` is absolute and the standard idiom finds them. The playbash helper library is sourced via `$PLAYBASH_LIBS/playbash.sh` exactly as in the single-file case — `PLAYBASH_LIBS` points at the staging root, where the staged `playbash.sh` lives.
 - **Templated paths.** A path like `./reports/{host}/` is allowed and resolves per host. Validation is deferred to per-host expansion — for fan-out runs, a malformed dir on one host becomes a per-host failure (caught and reported in the status board) and does not abort in-flight runs on other hosts.
@@ -214,7 +214,7 @@ The runner code is unified: `runRemote` and `runFanout` each call `validateCusto
 
 ### Interactive input detection
 
-Some commands (notably `chezmoi update` when it needs to install system packages) sporadically drop into a `sudo` password prompt. More generally, *any* prompt for stdin is a problem under playbash: the playbook has no tty for the user and would just hang.
+Some commands (notably `chezmoi update` when it needs to install system packages) sporadically drop into a `sudo` password prompt. More generally, _any_ prompt for stdin is a problem under playbash: the playbook has no tty for the user and would just hang.
 
 The detection is regex-based, on a sliding window of recent output, plus an idle-output watchdog as a backstop:
 
@@ -243,26 +243,26 @@ The sidecar is a single file on the remote host whose path is in `$PLAYBASH_REPO
 
 Required fields:
 
-| field   | type   | meaning |
-|---------|--------|---------|
-| `ts`    | string | ISO-8601 timestamp, set by helper |
+| field   | type   | meaning                                   |
+| ------- | ------ | ----------------------------------------- |
+| `ts`    | string | ISO-8601 timestamp, set by helper         |
 | `level` | string | one of: `info`, `warn`, `action`, `error` |
-| `msg`   | string | human-readable message |
+| `msg`   | string | human-readable message                    |
 
 Optional fields:
 
-| field    | type   | meaning |
-|----------|--------|---------|
+| field    | type   | meaning                                                                |
+| -------- | ------ | ---------------------------------------------------------------------- |
 | `kind`   | string | required for `action`; e.g. `reboot`, `restart-service`, `manual-step` |
-| `target` | string | what the event is about (service name, file path, package, ...) |
-| `data`   | object | free-form structured payload (e.g. `{"packages": 12}`) |
-| `step`   | string | playbook-defined step label, for grouping in the summary |
+| `target` | string | what the event is about (service name, file path, package, ...)        |
+| `data`   | object | free-form structured payload (e.g. `{"packages": 12}`)                 |
+| `step`   | string | playbook-defined step label, for grouping in the summary               |
 
 ### Levels
 
 - `info` — progress note worth keeping in the summary (e.g. "installed 12 packages"). Not surfaced unless `--verbose` (or `debug`).
 - `warn` — something the user should know but no action needed.
-- `action` — something the user *should do* after the run; `kind` is required and machine-readable so the runner can aggregate ("3 hosts need reboot").
+- `action` — something the user _should do_ after the run; `kind` is required and machine-readable so the runner can aggregate ("3 hosts need reboot").
 - `error` — non-fatal error the playbook chose to record and continue past. Fatal errors are conveyed by exit code + captured stderr, not the sidecar.
 
 ### Helper APIs
@@ -323,7 +323,7 @@ Across multiple hosts, the same aggregation runs at the cross-host level: "2 hos
 - The runner maintains a ring buffer of the last N lines (default 5, configurable via `-n`, set `-n 0` to disable the rectangle and stream sanitized output raw).
 - Re-renders the rectangle in place using ANSI cursor save/restore + clear-to-end-of-line. Wraps/truncates long lines to terminal width.
 - Treats `\r\n` as a single line ending; only treats lone `\r` as a progress-bar line reset. PTY-translated streams use `\r\n`, so getting this wrong wipes every line before commit (this was a bug caught during milestone-5 dogfooding).
-- Strips terminal-hostile escape sequences (cursor positioning, OSC, DCS, CPR queries, alt-screen, ...) from the byte stream **before** display, in *both* rectangle and raw modes. Keeps SGR (color) escapes. The full uncut stream still goes to the log file.
+- Strips terminal-hostile escape sequences (cursor positioning, OSC, DCS, CPR queries, alt-screen, ...) from the byte stream **before** display, in _both_ rectangle and raw modes. Keeps SGR (color) escapes. The full uncut stream still goes to the log file.
 - On exit, clears the rectangle and prints the final status line.
 - Always also writes the full uncut stream to `~/.cache/playbash/runs/<timestamp>-<host>-<playbook>.log`. Use `playbash log [path]` to view a log safely (sanitized) — direct `cat` of a log file may inject control characters into the user's terminal.
 
@@ -383,7 +383,7 @@ private_dot_local/
 
 Notes:
 
-- Playbooks, `playbash.sh`, `playbash-wrap.py`, and `maintenance.sh` are deployed to *every* managed host via chezmoi. The runner sources under `private_share/playbash/` are local-only — they live on the operator's machine and are imported by `executable_playbash` via relative paths like `../share/playbash/render.js`.
+- Playbooks, `playbash.sh`, `playbash-wrap.py`, and `maintenance.sh` are deployed to _every_ managed host via chezmoi. The runner sources under `private_share/playbash/` are local-only — they live on the operator's machine and are imported by `executable_playbash` via relative paths like `../share/playbash/render.js`.
 - General-purpose helpers (`comp.js`, `semver.js`, `nvm.js`) live in `private_share/utils/` and are imported by other Node executables (`update-node-versions.js`, `trim-node-versions.js`).
 - There is no `connection.js` because connection lifecycle is delegated to `~/.ssh/config` (see [Connection management](#connection-management)).
 - `cmdList` filters out `.js` files defensively, in case future helpers land in `bin/`.
@@ -395,7 +395,7 @@ Notes:
 `upd` and `cln` historically formatted their reboot recommendations and warnings using `options.bash`. The milestone-9 refactor factored that print logic into the `report_*` helpers in `maintenance.sh`, with two guarantees:
 
 - Always prints the formatted message locally (preserves the manual-run behavior).
-- *Additionally*, when `$PLAYBASH_REPORT` is set, appends a structured event to the sidecar.
+- _Additionally_, when `$PLAYBASH_REPORT` is set, appends a structured event to the sidecar.
 
 This keeps the scripts runnable by hand exactly as before and gives the runner machine-readable events for free.
 
@@ -432,7 +432,7 @@ Two sections:
 
 - **Hosts** (parallel, per host the inventory lists; each is one playbash can reach, and since 3.9.0 no group marks a subset). Each host accumulates a list of items; the host's overall status is the worst of any item:
   - **Self skip.** `isSelfAddress` from `inventory.js`; self entries record a single `(self) — skipped` `ok` item and bypass the ssh probe.
-  - **ssh-config alias presence.** Walk `~/.ssh/config` plus `Include` directives (relative paths resolved against `~/.ssh`, the common `dir/*` glob handled inline without a glob lib), collect literal `Host` patterns (skipping wildcards `*`/`?`). The check only fires when the inventory address looks like a *short* name (no `.` or `:`) — FQDNs and IPs resolve directly via DNS and don't benefit from a Host alias. A short name with no matching Host entry is a `warn` with a hint to add one so user/port/identity become explicit.
+  - **ssh-config alias presence.** Walk `~/.ssh/config` plus `Include` directives (relative paths resolved against `~/.ssh`, the common `dir/*` glob handled inline without a glob lib), collect literal `Host` patterns (skipping wildcards `*`/`?`). The check only fires when the inventory address looks like a _short_ name (no `.` or `:`) — FQDNs and IPs resolve directly via DNS and don't benefit from a Host alias. A short name with no matching Host entry is a `warn` with a hint to add one so user/port/identity become explicit.
   - **Connectivity probe.** `ssh -o BatchMode=yes -o ConnectTimeout=5 <addr> true` with an 8-second outer timeout that SIGKILLs the subprocess (the `run()` helper in doctor.js handles this generically — never throws, always resolves with `{code, stdout, stderr, timedOut}`). Failures are routed through `classifySshError()` which buckets stderr into `auth`, `timeout`, `refused`, `no route`, `unknown host`, `host key`, `connection drop`, or a 60-char fallback, each with a tailored hint.
   - **Local additions.** On a reachable host, the same listing over ssh, through `sh -c` so a zsh login shell's no-match error never decides it: an `ok` item naming the files, a `fail` item for one that does not parse, nothing when the host has none.
 

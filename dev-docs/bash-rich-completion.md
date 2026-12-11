@@ -6,7 +6,7 @@ A reusable note on how to make bash tab-completion show `match  (description)` r
 
 Tab-completion in bash is fundamentally a string-replacement mechanism: whatever ends up in the `COMPREPLY` array is exactly what bash will insert into the command line. So the obvious approach — putting `"name (description)"` in `COMPREPLY` — would corrupt the inserted command.
 
-But we *do* want descriptions in the menu, for two reasons:
+But we _do_ want descriptions in the menu, for two reasons:
 
 1. **Disambiguation.** When multiple candidates share a prefix, a one-line annotation tells the user which one they want without forcing them to remember the difference (`web (group)` vs `web1 (not in all)`).
 2. **Discoverability.** When the user has typed nothing and just wants to see what's available, the menu can act like inline documentation.
@@ -20,7 +20,7 @@ The rich completion shown below is the standard answer.
 So we have two states with conflicting requirements:
 
 - **Insert state**: `COMPREPLY` must contain bare matches with no extra text.
-- **Display state**: `COMPREPLY` *can* contain `match  (description)` rows because bash will only show them, not insert them.
+- **Display state**: `COMPREPLY` _can_ contain `match  (description)` rows because bash will only show them, not insert them.
 
 The trick is to detect which state we're in and shape `COMPREPLY` accordingly.
 
@@ -30,19 +30,19 @@ The trick is to detect which state we're in and shape `COMPREPLY` accordingly.
 
 Bash exports `$COMP_TYPE` to the completion function. The value is the ASCII code of the character that triggered completion:
 
-| Value | Decimal | Meaning |
-|---|---|---|
-| `?` | 63 | List options on a second TAB |
-| `!` | 33 | List options on first TAB if multiple matches |
-| `@` | 64 | List options if any match (the menu we care about) |
-| `*` | 42 | Insert all matches at once (`insert-completions`) |
-| `%` | 37 | Cycle through matches (`menu-complete`) |
-| (none) | 9 | Plain TAB — insert if unique, otherwise list |
+| Value  | Decimal | Meaning                                            |
+| ------ | ------- | -------------------------------------------------- |
+| `?`    | 63      | List options on a second TAB                       |
+| `!`    | 33      | List options on first TAB if multiple matches      |
+| `@`    | 64      | List options if any match (the menu we care about) |
+| `*`    | 42      | Insert all matches at once (`insert-completions`)  |
+| `%`    | 37      | Cycle through matches (`menu-complete`)            |
+| (none) | 9       | Plain TAB — insert if unique, otherwise list       |
 
 For our purposes, the relevant split is:
 
-- **`COMP_TYPE` is `9` or `63`/`64` (TAB-TAB list)** — bash will *display* the entries. Rich descriptions are safe.
-- **`COMP_TYPE` is `37` (menu-complete) or `42` (insert-completions)** — bash will *insert* one or all entries. Descriptions must be stripped, otherwise they end up in the command line.
+- **`COMP_TYPE` is `9` or `63`/`64` (TAB-TAB list)** — bash will _display_ the entries. Rich descriptions are safe.
+- **`COMP_TYPE` is `37` (menu-complete) or `42` (insert-completions)** — bash will _insert_ one or all entries. Descriptions must be stripped, otherwise they end up in the command line.
 
 ### 2. Single-match collapse
 
@@ -136,13 +136,13 @@ complete -F _myprog myprog
 
 **`compopt -o nosort`.** Bash sorts `COMPREPLY` alphabetically by default, which is usually fine. If you want the description groupings to stay in source order (e.g. groups first, then hosts), call `compopt -o nosort` early in the function. Optional.
 
-**Description length.** Multi-match rows are padded to the longest *match*, not the longest description. Long descriptions wrap awkwardly in narrow terminals. The cobra full-fat version truncates descriptions to `$COLUMNS - longest - 4` and appends `…`. For projects where descriptions are short and predictable (short kind tags, command verbs), the truncation isn't worth the extra code.
+**Description length.** Multi-match rows are padded to the longest _match_, not the longest description. Long descriptions wrap awkwardly in narrow terminals. The cobra full-fat version truncates descriptions to `$COLUMNS - longest - 4` and appends `…`. For projects where descriptions are short and predictable (short kind tags, command verbs), the truncation isn't worth the extra code.
 
 **Producer must filter.** The formatter does not re-filter `COMPREPLY` against `$cur` — that's the producer's job. If you forget the prefix check before pushing into `COMPREPLY`, you'll get every candidate in the menu regardless of what the user typed.
 
 **Tab in payloads.** Tab is a poor separator if your matches or descriptions can contain literal tabs. They almost never do in practice (host names, command names, file paths), but if you find yourself wanting tab-in-payload, switch the separator to `\x1f` (ASCII unit separator) or similar.
 
-## When *not* to use this
+## When _not_ to use this
 
 The minimal version is ~50 lines of bash that almost nobody will look at again until something breaks. The pattern is correct, but the maintenance asymmetry is real. Skip rich descriptions if:
 
@@ -152,7 +152,7 @@ The minimal version is ~50 lines of bash that almost nobody will look at again u
 
 If those conditions hold, prefer plain `compgen -W` and let users disambiguate by running a list command separately.
 
-## When this *is* the right answer
+## When this _is_ the right answer
 
 - The candidate set is large (dozens to hundreds).
 - Names alone aren't enough — users need a one-word category, type, or status to pick correctly.
