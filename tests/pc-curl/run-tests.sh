@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # run-tests.sh — pc-curl's key, the plugin's key file first, and its waits: a 429's, and an outage's
-# (vault-storage 7as-2, D751, D755).
+# (vault-storage 7as-2, D751, D755), but none for an answer that asks for a mend (D924).
 #
 # A local server answers each path from a script of answers, the last one repeated, and logs every
-# request; "503:tenantUnavailable" is a 503 whose JSON body names that code, "503:html" the
-# balancer's own page. Nothing here reaches a vault.
+# request; "503:tenantUnavailable" is a 503 whose JSON body names that code, "503:x:5:mend" one
+# that also sends Retry-After: 5 and "next": "mend", "503:html" the balancer's own page. Nothing
+# here reaches Program Clerk.
 #
 # Exit 0 on all-green, 1 on any failure.
 
@@ -37,7 +38,7 @@ const server = http.createServer((req, res) => {
     const path = new URL(req.url, 'http://x').pathname;
     const script = scripts[path] ?? ['200'];
     const n = (seen[path] = (seen[path] ?? 0) + 1);
-    const [status, kind, after] = script[Math.min(n, script.length) - 1].split(':');
+    const [status, kind, after, next] = script[Math.min(n, script.length) - 1].split(':');
     appendFileSync(process.argv[2], `${req.method} ${path}\n`);
     writeFileSync(`${process.argv[2]}.auth`, req.headers.authorization ?? '');
     const headers = after ? {'Retry-After': after} : {};
@@ -46,7 +47,7 @@ const server = http.createServer((req, res) => {
       res.end('<html><body>503 Service Temporarily Unavailable</body></html>');
     } else {
       res.writeHead(Number(status), {...headers, 'Content-Type': 'application/json'});
-      res.end(JSON.stringify(kind ? {code: kind} : {ok: true}));
+      res.end(JSON.stringify(kind ? {code: kind, ...(next && {next})} : {ok: true}));
     }
   });
 });
@@ -64,6 +65,9 @@ scripts='{
   "/w-hidden": ["503:tenantUnavailable", "200"],
   "/r-maybe": ["503:databaseUnavailable", "200"],
   "/r-gateway": ["502", "200"],
+  "/r-suspended": ["503:tenantSuspended:5:mend", "200"],
+  "/r-mend": ["503:somethingToMend::mend", "200"],
+  "/r-suspended-bare": ["503:tenantSuspended", "200"],
   "/rate": ["429:tooManyRequests:1", "200"],
   "/c-joins": ["503:tenantUnavailable", "200"]
 }'
@@ -106,6 +110,15 @@ rc=$?
 [[ $rc -eq 0 && $(count /r-maybe) -eq 2 ]] && ok || bad "a read goes again after any 503, -f and all (rc=$rc sent=$(count /r-maybe))"
 vc /r-gateway -s >/dev/null
 [[ $(count /r-gateway) -eq 2 ]] && ok || bad "a read goes again after a 502 (sent=$(count /r-gateway))"
+start=$SECONDS
+out=$(vc /r-suspended -s)
+[[ $(count /r-suspended) -eq 1 && $out == *tenantSuspended* && $((SECONDS - start)) -lt 2 ]] && ok ||
+  bad "a suspended account's 503 is answered at once, Retry-After and all (sent=$(count /r-suspended) out=$out)"
+vc /r-mend -s >/dev/null
+[[ $(count /r-mend) -eq 1 ]] && ok || bad "any 503 that asks for a mend is answered at once (sent=$(count /r-mend))"
+vc /r-suspended-bare -s >/dev/null
+[[ $(count /r-suspended-bare) -eq 1 ]] && ok ||
+  bad "tenantSuspended with no next is answered at once too (sent=$(count /r-suspended-bare))"
 [[ ! -e $marker ]] && ok || bad "no outage remembered after an answer"
 
 start=$SECONDS

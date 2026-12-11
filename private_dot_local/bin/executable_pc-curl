@@ -15,8 +15,10 @@
 # 7as-2, D751): a connection never made, or a 503 that applied nothing (one
 # naming tenantUnavailable, verificationUnavailable, writesPaused, or
 # dataBusy, or the balancer's own, which is not JSON), is sent again whatever the method; a
-# read also after a 502, a 503, a 504, a timeout, or a dropped connection. The
-# waits grow from 250 ms to 16 s, each at least the answer's Retry-After, for
+# read also after a 502, a 503, a 504, a timeout, or a dropped connection, unless the
+# answer asks for a mend (`"next": "mend"`, or `tenantSuspended` without it,
+# vault-storage D924), which no wait brings. The waits grow from 250 ms to 16 s,
+# each at least the answer's Retry-After, for
 # 90 s from the outage's first failure (PC_CURL_OUTAGE_S), under an agent's
 # 120 s command limit (question 430). The first failure writes its time to a
 # file, and every call that meets the outage waits until that time plus the
@@ -134,7 +136,8 @@ while :; do
   elif [[ $status == 503 ]] && { [[ $type != application/*json ]] ||
     grep -Eq '"code" *: *"(tenantUnavailable|verificationUnavailable|writesPaused|dataBusy)"' "$work/out"; }; then
     repeat=1
-  elif ((read_only)) && [[ $code =~ ^(28|52|55|56)$ || $status =~ ^50[234]$ ]]; then
+  elif ((read_only)) && [[ $code =~ ^(28|52|55|56)$ || $status =~ ^50[234]$ ]] &&
+    ! grep -Eq -e '"next" *: *"mend"' -e '"code" *: *"tenantSuspended"' "$work/out"; then
     repeat=1
   fi
   if ((repeat)); then
