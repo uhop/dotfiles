@@ -1,0 +1,2 @@
+# micro rewrites its settings in its own layout on every run.
+dot_config/micro/settings.json

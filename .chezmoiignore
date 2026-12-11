@@ -12,6 +12,7 @@ install.sh
 .cursorrules
 .editorconfig
 .prettierrc
+.prettierignore
 .windsurf
 .windsurfrules
 dev-docs
