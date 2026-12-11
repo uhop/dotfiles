@@ -45,13 +45,12 @@ added=$(
 hits=$(
   {
     printf '%s\n' "$added" | { grep -E -e "$regex" || true; }
-    # Some keys have no fixed format, so only their exact values can be matched.
-    for name in VAULT_API_TOKEN PROGRAM_CLERK_KEY; do
-      value=${!name:-}
-      # Shorter, it would match ordinary text; empty, every line.
-      ((${#value} >= 16)) || continue
+    # A key with no fixed format is matched by its exact value. Shorter, it would match
+    # ordinary text; empty, every line.
+    value=${PROGRAM_CLERK_KEY:-}
+    if ((${#value} >= 16)); then
       printf '%s\n' "$added" | { grep -F -e "$value" || true; }
-    done
+    fi
   } | cut -d: -f1,2 | sort -t: -k1,1 -k2,2n -u
 )
 

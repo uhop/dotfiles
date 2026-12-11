@@ -15,7 +15,7 @@ source_dir="$(readlink -f "$(dirname "$(readlink -f "$0")")/../..")"
 work=$(mktemp -d)
 trap 'cd / && command rm -rf "$work"' EXIT
 
-unset VAULT_API_TOKEN PROGRAM_CLERK_KEY CLAUDECODE
+unset PROGRAM_CLERK_KEY CLAUDECODE
 export HOME="$work/home"
 export GIT_CONFIG_GLOBAL="$HOME/.gitconfig"
 export GIT_CONFIG_NOSYSTEM=1
@@ -133,13 +133,13 @@ git add example.txt
 check 'a placeholder and a bare webhook address commit' commit
 
 fresh_repo
-export VAULT_API_TOKEN="$operator_token"
+export PROGRAM_CLERK_KEY="$operator_token"
 printf 'curl -H "Authorization: Bearer %s"\n' "$operator_token" >call.sh
 git add call.sh
-check 'the operator token, by its exact value, stops it' stopped
+check 'a free-form key, by its exact value, stops it' stopped
 check 'the report names the file and line' said 'call.sh:1'
 check 'the report leaves the value out' kept_quiet "$operator_token"
-unset VAULT_API_TOKEN
+unset PROGRAM_CLERK_KEY
 
 fresh_repo
 export PROGRAM_CLERK_KEY=short123

@@ -37,7 +37,7 @@
 # ${XDG_STATE_HOME:-~/.local/state}/program-clerk/key, which the plugin renews
 # weekly, so a copy in the environment is refused after the first renewal.
 #
-# Environment (the old VAULT_API_URL and VAULT_API_TOKEN are read when these are unset):
+# Environment:
 #   PROGRAM_CLERK_URL — base URL of the server
 #   PROGRAM_CLERK_KEY — bearer token, read only when there is no key file
 #   PC_CURL_OUTAGE_S — how long an outage is waited out, in seconds (90)
@@ -51,13 +51,13 @@ if ! command -v curl >/dev/null 2>&1; then
   exit 1
 fi
 
-url=${PROGRAM_CLERK_URL:-${VAULT_API_URL:-}}
+url=${PROGRAM_CLERK_URL:-}
 key_file=${XDG_STATE_HOME:-$HOME/.local/state}/program-clerk/key
 key=
 [[ -r $key_file ]] && read -r key <"$key_file"
-key=${key:-${PROGRAM_CLERK_KEY:-${VAULT_API_TOKEN:-}}}
+key=${key:-${PROGRAM_CLERK_KEY:-}}
 problems=()
-[[ -n $url ]] || problems+=('set PROGRAM_CLERK_URL (or the old VAULT_API_URL)')
+[[ -n $url ]] || problems+=('set PROGRAM_CLERK_URL')
 [[ -n $key ]] || problems+=("no key in $key_file or PROGRAM_CLERK_KEY: pair this machine with /pc pair in Claude Code")
 if ((${#problems[@]})); then
   printf -v joined '%s; ' "${problems[@]}"

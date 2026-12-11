@@ -215,10 +215,10 @@ For the full `options.bash` API see [its wiki](https://github.com/uhop/options.b
 
 ## dev-docs conventions
 
-The `dev-docs/` directory holds active design documents — long-lived reference for "what" and "why." Completed plans and historical records live in the Obsidian vault under `projects/dotfiles/done/`.
+The `dev-docs/` directory holds active design documents — long-lived reference for "what" and "why." Completed plans and historical records live in Program Clerk, as notes under `projects/dotfiles/done/`.
 
 - **`<feature>-design.md`** — problem statement, constraints, research findings, decisions and their rationale, open questions, criticism. Durable — useful months later when revisiting a feature.
-- New implementation plans start as `<feature>-plan.md` in `dev-docs/`. When complete, they move to the vault (`projects/dotfiles/done/`).
+- New implementation plans start as `<feature>-plan.md` in `dev-docs/`. When complete, they move to Program Clerk (`projects/dotfiles/done/`).
 
 ## Key conventions
 
