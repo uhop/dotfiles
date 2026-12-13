@@ -7,7 +7,7 @@ shopt -s expand_aliases
 
 script_name=$(basename "$0")
 
-args::program "$script_name" "3.0.1" "Set up periodic scheduled tasks" "https://github.com/uhop/dotfiles/wiki/setup‐periodic"
+args::program "$script_name" "3.0.2" "Set up periodic scheduled tasks" "https://github.com/uhop/dotfiles/wiki/setup‐periodic"
 
 args_program_header="${BOLD}setup-periodic${RESET_BOLD} creates systemd timers (Linux) or
 launchd system daemons (macOS) for recurring tasks."
@@ -546,7 +546,7 @@ fi
 
 if [ "$PLATFORM" = launchd ]; then
   label="com.periodic.${task_name}"
-  plist_tmp=$(mktemp "${TMPDIR:-/tmp}/setup-periodic.XXXXXX.plist")
+  plist_tmp=$(mktemp "${TMPDIR:-/tmp}/setup-periodic.XXXXXX")
   trap 'rm -f "$plist_tmp"' EXIT
 
   current_user=$(id -un)
@@ -603,7 +603,7 @@ EOF
 </dict>
 </plist>
 EOF
-  } > "$plist_tmp"
+  } >| "$plist_tmp"
 
   plist_dest="/Library/LaunchDaemons/${label}.plist"
 

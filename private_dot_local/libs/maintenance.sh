@@ -53,7 +53,7 @@ MACOS_RESTART_MARKER=${MACOS_RESTART_MARKER:-${XDG_CACHE_HOME:-$HOME/.cache}/pla
 
 maintenance::mark_macos_restart() {
   mkdir -p "$(dirname "$MACOS_RESTART_MARKER")"
-  sysctl -n kern.boottime 2>/dev/null | sed 's/.*sec = \([0-9]*\).*/\1/' > "$MACOS_RESTART_MARKER"
+  sysctl -n kern.boottime 2>/dev/null | sed 's/^{ sec = \([0-9]*\).*/\1/' >| "$MACOS_RESTART_MARKER"
 }
 
 # report_warn MSG [--target X]
@@ -106,7 +106,7 @@ APPARMOR_MARKER=${APPARMOR_MARKER:-${XDG_CACHE_HOME:-$HOME/.cache}/playbash/need
 
 maintenance::mark_apparmor_dirty() {
   mkdir -p "$(dirname "$APPARMOR_MARKER")"
-  : > "$APPARMOR_MARKER"
+  : >| "$APPARMOR_MARKER"
 }
 
 maintenance::cleanup_apparmor_if_marked() {

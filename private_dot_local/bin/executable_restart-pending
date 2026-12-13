@@ -25,7 +25,7 @@ case "$(uname -s)" in
     marker="${HOME}/.cache/playbash/macos-restart-pending"
     [ -e "$marker" ] || exit 0
     marker_boot=$(cat "$marker" 2>/dev/null || true)
-    current_boot=$(sysctl -n kern.boottime 2>/dev/null | sed 's/.*sec = \([0-9]*\).*/\1/')
+    current_boot=$(sysctl -n kern.boottime 2>/dev/null | sed 's/^{ sec = \([0-9]*\).*/\1/')
     if [ -n "$current_boot" ] && [ "$marker_boot" = "$current_boot" ]; then
       echo "macOS update"
     else

@@ -89,6 +89,7 @@ dotfiles/                                          # chezmoi source directory
 ├── tests/dir-stack/                               # tests for zpush, zp, zpop, and zdirs
 ├── tests/git-hooks/                               # tests for the secret scan on commit, git am, and merge
 ├── tests/pc-curl/                                 # tests for pc-curl's key and its waits on a 429 and an outage
+├── tests/noclobber/                               # scripts under `set -C` write to files that exist already
 ├── tests/tmp-paths/                               # no deployed script names a fixed file in /tmp
 ├── tests/detect/                                  # unit tests for the detection library
 │   ├── run-tests.sh                               # harness; discovers test_*.sh, runs each in a subshell

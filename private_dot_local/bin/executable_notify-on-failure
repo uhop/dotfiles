@@ -33,7 +33,7 @@ fi
 tmpfile=$(mktemp "${TMPDIR:-/tmp}/notify-on-failure.XXXXXX")
 trap 'rm -f "$tmpfile"' EXIT
 
-"$@" >"$tmpfile" 2>&1
+"$@" >|"$tmpfile" 2>&1
 code=$?
 
 if [ "$code" -eq 0 ]; then
