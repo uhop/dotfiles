@@ -67,28 +67,15 @@ dotfiles/                                          # chezmoi source directory
 │   │   ├── executable_notify-playbash             # playbash notification wrapper (all platforms)
 │   │   ├── executable_notify-systemd-failure      # systemd OnFailure= email handler (Linux)
 │   │   ├── executable_setup-periodic              # periodic task scheduler setup utility
-│   │   ├── executable_playbash                    # multi-host playbook runner (Node)
-│   │   └── executable_playbash-{daily,weekly,clean,hello,sample}  # playbash playbooks
+│   │   └── executable_playbash-{daily,weekly,clean}.tmpl  # the fleet's playbooks for playbash
 │   ├── libs/                                      # → ~/.local/libs/
 │   │   ├── bootstrap.sh                           # options.bash bootstrap
 │   │   ├── detect-distro.sh.tmpl                  # → detect-distro.sh (detection library inlined from .chezmoitemplates/)
 │   │   ├── detect-packages.sh.tmpl                # → detect-packages.sh (candidate tables)
-│   │   ├── playbash.sh                            # event helpers sourced by playbash playbooks
-│   │   ├── playbash-wrap.py                       # cross-platform PTY wrapper (stdin relay for --sudo)
 │   │   └── maintenance.sh                         # report_reboot/warn/action + apt-history scan
 │   │                                              # (sourced by upd, cln; double-emits to stdout
 │   │                                              # AND $PLAYBASH_REPORT JSON-lines sidecar)
 │   ├── private_share/                             # → ~/.local/share/ (private permissions)
-│   │   ├── playbash/                              # playbash runner modules
-│   │   │   ├── render.js                          # COLOR, Rectangle, StatusBoard, sanitizer
-│   │   │   ├── inventory.js                       # load + group arithmetic + self detection
-│   │   │   ├── sidecar.js                         # JSON-lines parser + summary + aggregator
-│   │   │   ├── staging.js                         # SSH helpers, file staging for vanilla hosts
-│   │   │   └── completion.bash                    # bash completion script
-│   │   ├── utils/                                 # general Node helpers (empty since 2026-07-11)
-│   │   │   ├── comp.js                            # sorting comparator/less-function adapters
-│   │   │   ├── semver.js                          # semver parsing
-│   │   │   └── nvm.js                             # nvm helper functions
 │   │   └── private_gnome-shell/extensions/        # GNOME shell extensions
 │   └── vendors/                                   # → ~/.local/vendors/ (fetched via .chezmoiexternal.toml)
 │       └── fzf-git.sh                             # fzf git integration (weekly refresh from upstream main)
@@ -102,7 +89,6 @@ dotfiles/                                          # chezmoi source directory
 ├── tests/dir-stack/                               # tests for zpush, zp, zpop, and zdirs
 ├── tests/git-hooks/                               # tests for the secret scan on commit, git am, and merge
 ├── tests/pc-curl/                                 # tests for pc-curl's key and its waits on a 429 and an outage
-├── tests/playbash/                                # tests for playbash's inventory and targets
 ├── tests/tmp-paths/                               # no deployed script names a fixed file in /tmp
 ├── tests/detect/                                  # unit tests for the detection library
 │   ├── run-tests.sh                               # harness; discovers test_*.sh, runs each in a subshell
@@ -151,30 +137,17 @@ executable_upd.tmpl           ← system updater (apt/dnf, snap, flatpak, brew, 
 ```
 
 ```
-playbash (Node entry, ~/.local/bin/playbash)
+playbash (Homebrew, uhop/tap)         ← multi-host playbook runner, its own project: uhop/playbash
     ↓
-private_share/playbash/runner.js       ← execution pipeline: spawn, tee, sidecar, fan-out
-private_share/playbash/render.js       ← COLOR, Rectangle, StatusBoard, ANSI sanitizer
-private_share/playbash/inventory.js    ← inventory load, group arithmetic, target resolution, self detection
-private_share/playbash/sidecar.js      ← JSON-lines parser, per-host summary, cross-host aggregator
-private_share/playbash/staging.js      ← SSH helpers (sshRun), file staging for vanilla hosts
-private_share/playbash/transfer.js     ← put/get file transfer over ssh
-private_share/playbash/commands.js     ← list, hosts, log, __complete-targets, --bash-completion
-private_share/playbash/doctor.js       ← playbash doctor env + per-host diagnostic
-private_share/playbash/capabilities.js ← per-host zstd capability probe + on-disk cache
-private_share/playbash/errors.js       ← die() — user-facing error exit
-private_share/playbash/paths.js        ← shared path constants (LOG_DIR, PLAYBOOK_DIR, etc.)
-private_share/playbash/shell-escape.js ← shellQuote / shellQuotePath for remote command lines
-private_share/playbash/subprocess.js   ← run(): short-lived subprocess helper (doctor, probes)
-private_share/playbash/ssh-config.js   ← parseHostNames(): walk ~/.ssh/config + Includes
-private_share/playbash/completion.bash ← bash completion (sourced via --bash-completion)
+playbash --libs                       ← prints the folder of the package's helpers
+├── playbash.sh                       ← playbash_info/warn/error/action/reboot/step/section/local
+│                                       (writes to $PLAYBASH_REPORT or pretty-prints to stderr)
+└── playbash-pkg.sh                   ← package-manager steps: playbash_pkg_upgrade, playbash_pkg_clean
 
-playbash-{daily,weekly,clean,sample,hello}  ← playbook scripts deployed to every host
-    ↓
-playbash.sh (sourced)                 ← playbash_info/warn/error/action/reboot/step/section/local helpers
-                                       (writes to $PLAYBASH_REPORT or pretty-prints to stderr)
+playbash-{daily,weekly,clean}         ← the fleet's playbooks, deployed to every host → playbash.sh
+dcm                                   ← sections and events → playbash.sh
 
-upd, cln (deployed to every host)
+upd, cln (deployed to every host)      → playbash.sh, playbash-pkg.sh
     ↓
 maintenance.sh (sourced)              ← report_reboot/warn/action + maintenance::check_apt_since
                                        + apparmor marker file + recovery on script start

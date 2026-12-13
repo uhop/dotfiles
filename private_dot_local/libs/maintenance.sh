@@ -5,54 +5,21 @@
 #   1. Prints a colored, human-readable message via options.bash, exactly
 #      like the inline `ansi::out` calls these scripts used to make.
 #   2. When $PLAYBASH_REPORT is set (the playbash runner sets it for any
-#      run that flows through it), appends a JSON-lines event to that
-#      sidecar file matching the schema understood by the runner's
-#      summary renderer (see ../share/playbash/sidecar.js).
+#      run that flows through it), reports the matching event through
+#      playbash.sh.
 #
 # When $PLAYBASH_REPORT is unset (manual run from a shell), the helpers
-# just print and skip the sidecar write.
+# just print and skip the event.
 #
-# This file does NOT depend on playbash.sh — it implements its own
-# minimal sidecar writer inline. Maintenance scripts and the playbash
-# runner are conceptually separate; we don't want a transitive dependency
-# from upd/cln onto the playbash helper library.
-#
-# Sources options.bash via the bootstrap when needed; assumes WARN, BOLD,
-# RESET_ALL, ITALIC, BLINK, REVERSE etc. are already in scope (callers
-# source bootstrap.sh before this file).
+# Callers source bootstrap.sh before this file (WARN, BOLD, RESET_ALL and
+# the rest of options.bash) and playbash.sh before the first helper call.
 
 # --- Reporting helpers ---
 
-# Internal: write one JSON-lines event to $PLAYBASH_REPORT, if set.
-# Args: level msg [kind] [target]
-_maintenance_emit_event() {
+# By hand, playbash.sh would print the event a second time.
+_maintenance_event() {
   [ -n "${PLAYBASH_REPORT:-}" ] || return 0
-  local level=$1 msg=$2 kind=${3:-} target=${4:-}
-  local ts; ts=$(date -Iseconds 2>/dev/null || date)
-  # JSON escape: backslash, quote, common control chars.
-  local m=$msg
-  m=${m//\\/\\\\}
-  m=${m//\"/\\\"}
-  m=${m//$'\b'/\\b}
-  m=${m//$'\f'/\\f}
-  m=${m//$'\n'/\\n}
-  m=${m//$'\r'/\\r}
-  m=${m//$'\t'/\\t}
-  local line='{"ts":"'$ts'","level":"'$level'","msg":"'$m'"'
-  if [ -n "$kind" ]; then
-    local k=$kind
-    k=${k//\\/\\\\}
-    k=${k//\"/\\\"}
-    line+=',"kind":"'$k'"'
-  fi
-  if [ -n "$target" ]; then
-    local t=$target
-    t=${t//\\/\\\\}
-    t=${t//\"/\\\"}
-    line+=',"target":"'$t'"'
-  fi
-  line+='}'
-  printf '%s\n' "$line" >> "$PLAYBASH_REPORT" 2>/dev/null || true
+  "$@"
 }
 
 # report_reboot REASON
@@ -62,7 +29,7 @@ _maintenance_emit_event() {
 report_reboot() {
   local reason=${1:-system updates require reboot}
   ansi::out "${WARN}WARNING: reboot is ${BLINK}${REVERSE}required${RESET_ALL}${WARN} (${reason}). To reboot run: ${ITALIC}reboot${RESET_ALL}${WARN} or ${ITALIC}sudo shutdown -r now${RESET_ALL}"
-  _maintenance_emit_event action "$reason" reboot ""
+  _maintenance_event playbash_reboot "$reason"
 }
 
 # maintenance::reboot_reminder
@@ -104,7 +71,7 @@ report_warn() {
   else
     ansi::out "${WARN}WARNING: ${msg}${RESET_ALL}"
   fi
-  _maintenance_emit_event warn "$msg" "" "$target"
+  _maintenance_event playbash_warn "$msg" ${target:+--target "$target"}
 }
 
 # report_action KIND MSG [--target X]
@@ -120,7 +87,7 @@ report_action() {
     esac
   done
   ansi::out "${WARN}ACTION (${kind}): ${msg}${RESET_ALL}"
-  _maintenance_emit_event action "$msg" "$kind" "$target"
+  _maintenance_event playbash_action "$kind" "$msg" ${target:+--target "$target"}
 }
 
 # --- AppArmor marker (interrupted-cleanup recovery) ---

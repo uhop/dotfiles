@@ -209,34 +209,17 @@ Status classes: `✓` running; `○` stopped (under `restart: always` / `unless-
 
 `docker compose pull --ignore-buildable` skips services with a `build:` block. On Linux a `permission denied` / `cannot kill container` failure triggers `sudo aa-remove-unknown` and one retry; the eager path is `upd`/`cln` detecting an AppArmor upgrade. Wiki: `dcm`.
 
-### Playbash Server Management
+### playbash
 
-Multi-host bash playbook runner (v1–v3 complete). Replaced the previous Ansible-based stack. See `dev-docs/playbash-design.md`.
+The multi-host bash playbook runner is a project of its own, https://github.com/uhop/playbash, installed on every host from Homebrew (`uhop/tap/playbash`). Its commands, options, inventory, events, and logs are documented at https://github.com/uhop/playbash/wiki and in that repository's `llms.txt`.
 
-**Runner:** Node CLI at `~/.local/bin/playbash` (single entrypoint + modules under `~/.local/share/playbash/`: `runner.js`, `render.js`, `inventory.js`, `sidecar.js`, `staging.js`, `transfer.js`, `commands.js`, `doctor.js`, `capabilities.js`, `errors.js`, `paths.js`, `shell-escape.js`, `subprocess.js`, `ssh-config.js`, `completion.bash`). Cross-platform PTY allocation via `~/.local/libs/playbash-wrap.py` (Python, with stdin relay for `--sudo`). Linux + macOS targets supported end-to-end.
+What the dotfiles add:
+- `playbash-daily`, `playbash-weekly`, `playbash-clean` — the fleet's playbooks, in `~/.local/bin`, where they win over the bundled ones of the same names: `playbash run all daily`, or `playbash-daily` by hand on a host
+- `~/.config/playbash/local/<name>.sh` — a host's own steps for a fleet playbook (`daily.sh` for `playbash-daily`), kept on the host, never in chezmoi
+- `~/.config/playbash/inventory.json` — the hosts and groups, kept on each machine, never in chezmoi
+- `~/.local/libs/maintenance.sh` — `report_reboot`/`report_warn`/`report_action` for `upd` and `cln`; each prints a colored line and, under playbash, reports an event
 
-**Subcommands** (targets always come first):
-- `playbash run <targets> <playbook>` — run with live rectangle (single target) or status board (multiple targets)
-- `playbash push <targets> <script-path>` — upload a local script and run it (always uploads)
-- `playbash debug <targets> <playbook>` — same as `run` with `-n 0` and verbose summary
-- `playbash exec <targets> [--] <command...>` — one-shot command, no playbook
-- `playbash put <targets> <local-path> [<remote-path>]` — upload a file or directory
-- `playbash get <targets> <remote-path> [<local-path>]` — download a file or directory
-- `playbash list` / `playbash hosts` / `playbash log [host] [command]`
-
-**Options:** `-n/--lines N` (rectangle height, default 5; 0 for exec), `-p/--parallel N`, `--sudo` (prompt once for a password; for run/exec/push/debug injects via PTY stdin relay; for put/get wraps remote commands with `sudo -k -S` and prepends the password to stdin), `--report` (write plain-text summary of actionable events to stdout; for run/push only), `-N/--no-precheck` (skip offline detection).
-
-**Targets:** comma-separated host names, group names, `-name` removals, and the special `@self` pseudo-host (resolves to the local hostname and runs it locally; every other name for the local host is skipped). Resolved from `~/.config/playbash/inventory.json`, which stays out of the repository (each machine keeps a copy, distributed with `playbash put`): arrays are groups, a group may name groups and removals (every removal applies after every addition), and `all` is an ordinary group that means nothing to playbash (no group is required since 3.9.0). A name the inventory does not list is refused. `run`, `debug`, and `exec` use the playbook and wrapper chezmoi installed on a host; a host without them gets this machine's copies pushed automatically, and its status line says `(pushed)`. `put`/`get`/`push` support `{host}` template expansion in paths. Custom script paths (containing `/`) in `run`/`push` always use upload mode.
-
-**Offline detection:** pre-flight `ssh -o ConnectTimeout=2 true` parallelized across all targets. Offline hosts get a distinct status, excluded from failure counts. `-N` to skip.
-
-**Compressed transport:** every byte-transport pipeline — directory `put`/`get` (tar), single-file `put`/`get` (raw content), directory-playbook staging (tar), and single-file staging (wrapper/helper/playbook pushes) — compresses with zstd when both sides of the SSH connection can speak it. Typical speedup on text-heavy content (configs, shell scripts, logs) is 3-5× fewer bytes on the wire at near-zero CPU cost. Single-file transfers compress unconditionally when zstd is available, trading ~1-2% framing overhead on already-compressed content for a consistent "if the capability is there, it gets used" rule. Local compression/decompression uses Node's built-in `zlib.createZstdCompress` / `createZstdDecompress` (Node 22.15+), so the operator box needs no zstd binary on PATH — Node LTS is enough. Remote side still shells out to `zstd` because the remote is not a Node process; capability there is cached on disk at `~/.cache/playbash/capabilities/<host>.json` (one ssh probe per host, first time; never expires). `playbash doctor` probes every reachable host and warms the cache (per-host `zstd: present/missing` lines). Missing zstd on the remote, or a Node old enough to lack `createZstdCompress`, falls through to raw transport silently — never fails a transfer over a capability miss. `exec` is unchanged — it doesn't transfer a byte payload.
-
-**Reporting model:** playbooks emit JSON-lines events into a per-run sidecar (`$PLAYBASH_REPORT`). Two helper libraries: `~/.local/libs/playbash.sh` (`playbash_info`/`warn`/`error`/`action`/`reboot`/`step`, `playbash_section`/`playbash_section_report`, and `playbash_local`, which sources this host's `~/.config/playbash/local/<name>.sh` additions — `daily.sh` for `playbash-daily` — kept on the host, never in chezmoi, and checked by `playbash doctor`) and `~/.local/libs/maintenance.sh` (`report_reboot`/`report_warn`/`report_action`). Both pretty-print to stderr when `$PLAYBASH_REPORT` is unset.
-
-**Logs:** at `~/.cache/playbash/runs/<host>/<command>/<timestamp>.log`. `playbash log [host] [command]` finds the most recent.
-
-**Periodic tasks:** each managed host runs its own timer via `setup-periodic`. The primary scheduled command is `playbash run @self daily --report` (local run, no SSH). Notification wrappers handle failure emails. See `dev-docs/periodic-tasks-design.md`.
+**Periodic tasks:** a host runs its own timer, set up with `setup-periodic`. The scheduled command is `playbash run @self daily --report` (local run, no SSH). Notification wrappers handle failure emails. See `dev-docs/periodic-tasks-design.md`.
 
 ### setup-periodic
 

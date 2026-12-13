@@ -4,7 +4,7 @@ set -euCo pipefail
 shopt -s expand_aliases
 
 . ~/.local/libs/bootstrap.sh
-. ~/.local/libs/playbash.sh
+. "$(playbash --libs)/playbash.sh"
 
 script_name=$(basename "$0")
 

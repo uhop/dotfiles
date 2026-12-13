@@ -37,7 +37,7 @@ Three layers of maintenance scripts:
 
 1. **`upd`** &mdash; updates `apt`/`dnf`, `snap`, `flatpak`, `brew`, `bun`. Detects `docker-ce`/AppArmor upgrades and surfaces reboot recommendations; `upd -r` recovers from a `docker-ce` upgrade by restarting `containerd` + `docker` instead of asking for a full reboot.
 2. **`cln`** &mdash; cleanups for the same package managers, plus old `node` versions. `upd -c` runs `cln` after `upd`.
-3. **`playbash`** &mdash; multi-host playbook runner. Subcommands: `run`, `push`, `debug`, `exec`, `put`, `get`, `list`, `hosts`, `log`, `doctor`. Runs bash playbooks and ad-hoc scripts across an inventory of hosts in parallel, with a per-host live view, aggregated summary, offline detection, and file transfer. The `@self` target runs locally without SSH. `--report` produces a plain-text notification summary. See [Playbash Server Management](https://github.com/uhop/dotfiles/wiki/Playbash-Server-Management).
+3. **`playbash`** &mdash; runs bash playbooks and one-off commands on many hosts over SSH, in parallel, with a live view and a summary of what needs attention. It is [a project of its own](https://github.com/uhop/playbash), installed here from Homebrew; the dotfiles add the `daily`, `weekly`, and `clean` playbooks that call `upd` and `cln`. See [the playbash wiki](https://github.com/uhop/playbash/wiki).
 4. **`setup-periodic`** &mdash; creates systemd timers (Linux) or launchd daemons (macOS) for recurring tasks. Subcommands: `add`, `list`, `remove`. Checks for `msmtp` as a prerequisite. Notification wrappers (`notify-playbash`, `notify-on-failure`) handle failure emails. The primary pattern: `setup-periodic add daily "4:00 mo-sa" "playbash run @self daily --report"`.
 
 ## Installed tools
@@ -127,4 +127,4 @@ See the **[wiki](https://github.com/uhop/dotfiles/wiki)** &mdash; browse the [in
 - **[Platform Notes](https://github.com/uhop/dotfiles/wiki/Platform-Notes)** &mdash; fonts, video, clipboard, Docker, LXD, GUI package managers
 - **[Application Notes](https://github.com/uhop/dotfiles/wiki/Application-Notes)** &mdash; tmux, Micro, Kitty, GNOME, doas, etckeeper, ufw, TeX/LaTeX, flatpak, CUPS
 - **[Utilities](https://github.com/uhop/dotfiles/wiki/Utilities)** &mdash; custom CLI utilities: `upd`, `cln`, `dcm`, `dcms`, `arx`, `jot`, `goup`, `ollama-sync`, git helpers
-- **[Playbash Server Management](https://github.com/uhop/dotfiles/wiki/Playbash-Server-Management)** &mdash; multi-host playbook runner: `playbash`, daily/weekly maintenance stacks, inventory + groups, sidecar events
+- **[Playbash Server Management](https://github.com/uhop/dotfiles/wiki/Playbash-Server-Management)** &mdash; what the dotfiles add to `playbash`: the fleet's `daily`, `weekly`, and `clean` playbooks and each host's own steps

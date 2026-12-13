@@ -5,12 +5,14 @@ shopt -s expand_aliases
 
 . ~/.local/libs/bootstrap.sh
 . ~/.local/libs/maintenance.sh
-. ~/.local/libs/playbash.sh
+playbash_libs=$(playbash --libs)
+. "$playbash_libs/playbash.sh"
+. "$playbash_libs/playbash-pkg.sh"
 
 script_dir="$(dirname "$(readlink -f "$0")")"
 script_name=$(basename "$0")
 
-args::program "$script_name" "1.1.1" "Update software with available package managers"
+args::program "$script_name" "1.1.2" "Update software with available package managers"
 args_program_usage="${args_help_program}${args_program_name}${args_help_reset} ${args_help_option}[options]${args_help_reset}"
 
 args::option "-c, --clean" "Run the cleanup script ${BOLD}cln${RESET_ALL} after updating"
@@ -49,8 +51,7 @@ _upd_apt() {
   apt_snapshot=$(maintenance::snapshot_apt)
   if [ "$hasSudo" -eq 0 ]; then
     ansi::out "${WARN}apt may require sudo: expect asking for the sudo password.${RESET_ALL}"
-    echoRun --bold sudo apt update
-    echoRun --bold sudo apt upgrade $ASSUME_YES
+    playbash_pkg_upgrade apt $ASSUME_YES
   fi
   maintenance::check_apt_since "$apt_snapshot" "$RESTART_SERVICES"
 }
@@ -58,7 +59,7 @@ _upd_apt() {
 _upd_dnf() {
   if [ "$hasSudo" -eq 0 ]; then
     ansi::out "${WARN}dnf may require sudo: expect asking for the sudo password.${RESET_ALL}"
-    echoRun --bold sudo dnf upgrade $ASSUME_YES
+    playbash_pkg_upgrade dnf $ASSUME_YES
   fi
 }
 {{- end }}
@@ -76,26 +77,7 @@ _upd_softwareupdate() {
   rm -f "$sw_log"
   trap - EXIT INT TERM
 }
-
-_upd_mas() {
-  echoRun --bold mas upgrade
-}
 {{- end }}
-
-{{ if eq .osFamily "linux" -}}
-_upd_snap() {
-  echoRun --bold sudo snap refresh
-}
-
-_upd_flatpak() {
-  echoRun --bold flatpak update $ASSUME_YES
-}
-{{- end }}
-
-_upd_brew() {
-  echoRun --bold brew update
-  echoRun --bold brew upgrade $ASSUME_YES
-}
 
 _upd_tmux() {
   ansi::out "${INFO}Update tmux plugins...${RESET_ALL}"
@@ -122,21 +104,21 @@ playbash_section dnf _upd_dnf
 {{ if eq .osFamily "darwin" -}}
 playbash_section softwareupdate _upd_softwareupdate
 if command -v mas &> /dev/null; then
-  playbash_section mas _upd_mas
+  playbash_section mas playbash_pkg_upgrade mas
 fi
 {{- end }}
 
 {{ if eq .osFamily "linux" -}}
 if [ "$hasSudo" -eq 0 ] && command -v snap &> /dev/null; then
-  playbash_section snap _upd_snap
+  playbash_section snap playbash_pkg_upgrade snap
 fi
 
 if command -v flatpak &> /dev/null; then
-  playbash_section flatpak _upd_flatpak
+  playbash_section flatpak playbash_pkg_upgrade flatpak $ASSUME_YES
 fi
 {{- end }}
 
-playbash_section brew _upd_brew
+playbash_section brew playbash_pkg_upgrade brew $ASSUME_YES
 
 if command -v tmux &> /dev/null && [ -f "$HOME/.config/tmux/plugins/tpm/bin/update_plugins" ]; then
   playbash_section tmux _upd_tmux

@@ -5,3 +5,9 @@
 .local/share/utils/nvm.js
 .local/share/utils/semver.js
 .local/bin/vault-curl
+.local/bin/playbash
+.local/bin/playbash-hello
+.local/bin/playbash-sample
+.local/libs/playbash.sh
+.local/libs/playbash-wrap.py
+.local/share/playbash
