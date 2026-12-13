@@ -1,11 +1,12 @@
 # -*- mode: bash; -*-
 
 {{- /* Precompute paths at chezmoi apply time */ -}}
+{{- $brew := lookPath "brew" -}}
 {{- $brew_prefix := "" -}}
 {{- $brew_bash_git_prompt := "" -}}
 {{- $brew_nvm := "" -}}
 {{- $pyenv_root := "" -}}
-{{- if lookPath "brew" -}}
+{{- if $brew -}}
 {{-   $brew_prefix = output "brew" "--prefix" | trim -}}
 {{-   $brew_bash_git_prompt = output "brew" "--prefix" "bash-git-prompt" | trim -}}
 {{-   $brew_nvm = output "brew" "--prefix" "nvm" | trim -}}
@@ -68,7 +69,12 @@ if [ "$__INTERACTIVE" == yes ]; then
 	    PS1='\w \$ '
 	fi
 fi
-{{ if eq .osFamily "linux" }}
+{{ if $brew }}
+# the output of `brew shellenv`, taken at apply time to save every shell the call
+if [ -x "{{ $brew }}" ]; then
+{{ output "env" "-i" (printf "HOME=%s" .chezmoi.homeDir) "PATH=/usr/bin:/bin:/usr/sbin:/sbin" $brew "shellenv" "bash" | trim }}
+fi
+{{- else if eq .osFamily "linux" }}
 [ -x /home/linuxbrew/.linuxbrew/bin/brew ] && eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
 {{- else if eq .osFamily "darwin" }}
 if [ -s /opt/homebrew/bin/brew ]; then
@@ -128,7 +134,27 @@ fi
 # NVM for node.js — environment only (PATH, NVM_DIR); full init is interactive-only
 if [ -s "{{ $brew_nvm }}/nvm.sh" ]; then
   export NVM_DIR="$HOME/.nvm"
-  \. "{{ $brew_nvm }}/nvm.sh"
+  __nvm_record=~/.cache/nvm-default-bin
+  __nvm_bin=
+  __nvm_default=yes
+  [[ "$PATH" == *"$NVM_DIR/versions/"* ]] && __nvm_default= # nvm keeps a version chosen already
+  # nvm takes about 0.1 s to resolve its default version, and every command over ssh waits for
+  # it, so the answer is recorded and used until a version or the default changes.
+  if [ "$__nvm_default" ] && [ "$__nvm_record" -nt "$NVM_DIR/versions/node" ] &&
+    [ "$__nvm_record" -nt "$NVM_DIR/alias/default" ]; then
+    read -r __nvm_bin < "$__nvm_record"
+  fi
+  if [ -x "$__nvm_bin/node" ]; then
+    \. "{{ $brew_nvm }}/nvm.sh" --no-use
+    export NVM_BIN="$__nvm_bin" NVM_INC="${__nvm_bin%/bin}/include/node"
+    export MANPATH="${__nvm_bin%/bin}/share/man:${MANPATH-}" PATH="$__nvm_bin:$PATH"
+  else
+    \. "{{ $brew_nvm }}/nvm.sh"
+    if [[ "$PATH" == "$NVM_BIN":* ]]; then # only the default version goes first
+      mkdir -p ~/.cache && echo "$NVM_BIN" >| "$__nvm_record"
+    fi
+  fi
+  unset __nvm_record __nvm_bin __nvm_default
 fi
 {{- end }}
 {{ if $pyenv_root }}
