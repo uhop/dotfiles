@@ -31,7 +31,7 @@
 #   pc-curl /notes/_index.md
 #   pc-curl /notes/logs/ -s
 #   pc-curl /notes/topics/foo.md -X PUT -H 'Content-Type: text/markdown' --data-binary @foo.md
-#   pc-curl /search/simple/ -X POST -H 'Content-Type: application/json' -d '{"query":"docker"}'
+#   pc-curl '/search/simple/?query=docker&limit=1' -X POST
 #
 # The key is the Program Clerk plugin's key file,
 # ${XDG_STATE_HOME:-~/.local/state}/program-clerk/key, which the plugin renews
