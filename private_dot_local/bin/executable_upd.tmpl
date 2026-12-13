@@ -12,7 +12,7 @@ playbash_libs=$(playbash --libs)
 script_dir="$(dirname "$(readlink -f "$0")")"
 script_name=$(basename "$0")
 
-args::program "$script_name" "1.1.2" "Update software with available package managers"
+args::program "$script_name" "1.1.3" "Update software with available package managers"
 args_program_usage="${args_help_program}${args_program_name}${args_help_reset} ${args_help_option}[options]${args_help_reset}"
 
 args::option "-c, --clean" "Run the cleanup script ${BOLD}cln${RESET_ALL} after updating"
@@ -66,7 +66,7 @@ _upd_dnf() {
 
 {{ if eq .osFamily "darwin" -}}
 _upd_softwareupdate() {
-  ansi::out "${BOLD}softwareupdate -i -a${RESET_ALL}"
+  ansi::out "${BOLD}${FG_CYAN}softwareupdate -i -a${RESET_ALL}"
   local sw_log
   sw_log=$(mktemp -t softwareupdate)
   trap 'rm -f "$sw_log"' EXIT INT TERM
@@ -78,11 +78,6 @@ _upd_softwareupdate() {
   trap - EXIT INT TERM
 }
 {{- end }}
-
-_upd_tmux() {
-  ansi::out "${INFO}Update tmux plugins...${RESET_ALL}"
-  "$HOME/.config/tmux/plugins/tpm/bin/update_plugins" all
-}
 
 _upd_bun() {
   echoRun --bold bun upgrade --stable
@@ -121,7 +116,7 @@ fi
 playbash_section brew playbash_pkg_upgrade brew $ASSUME_YES
 
 if command -v tmux &> /dev/null && [ -f "$HOME/.config/tmux/plugins/tpm/bin/update_plugins" ]; then
-  playbash_section tmux _upd_tmux
+  playbash_section tmux "$HOME/.config/tmux/plugins/tpm/bin/update_plugins" all
 fi
 
 if command -v bun &> /dev/null; then
