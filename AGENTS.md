@@ -98,6 +98,7 @@ dotfiles/                              # chezmoi source directory
 ├── tests/detect/                      # unit tests for the detection library
 ├── tests/dir-stack/                   # tests for zpush, zp, zpop, and zdirs from dot_bash_aliases (bash tests/dir-stack/run-tests.sh)
 ├── tests/git-hooks/                   # tests for the secret scan on commit, git am, and merge, and for pre-push (bash tests/git-hooks/run-tests.sh)
+├── tests/jot/                         # jot puts, gets, edits, and renames files and folders, and jot-bundle and jot-deploy (bash tests/jot/run-tests.sh)
 ├── tests/pc-curl/                  # tests for pc-curl's key and its waits on a 429 and an outage (bash tests/pc-curl/run-tests.sh)
 ├── tests/noclobber/                   # scripts under `set -C` write to files that exist already (bash tests/noclobber/run-tests.sh)
 ├── tests/tmp-paths/                   # no deployed script names a fixed file in /tmp; use mktemp (bash tests/tmp-paths/run-tests.sh)

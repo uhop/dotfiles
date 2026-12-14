@@ -10,7 +10,7 @@ script_name=$(basename "$0")
 
 deps::need aws
 
-args::program "$script_name" "1.2.1" "Encrypted notes editor using S3" "https://github.com/uhop/dotfiles/wiki/jot"
+args::program "$script_name" "1.2.2" "Encrypted notes editor using S3" "https://github.com/uhop/dotfiles/wiki/jot"
 
 args_program_header="${BOLD}Jot${RESET_BOLD} reads and writes notes as text files using S3 as storage.
 Files are decoded by extension (e.g. ${BOLD}.gz.age${RESET_BOLD} is decrypted then decompressed)."
@@ -159,7 +159,8 @@ if [[ "$FOUND" == "no" ]] && ! [[ -v args_options["-x"] ]] && [[ "$args_command"
     unset listing
     if [[ "${#lines[@]}" -eq 1 ]]; then
       if [[ "${lines[0]}" =~ ^[^[:space:]]+[[:space:]]+[^[:space:]]+[[:space:]]+[^[:space:]]+[[:space:]]+(.+)$ ]]; then
-        asset="${BASH_REMATCH[1]}"
+        # `aws s3 ls` prints a name without its folder.
+        if [[ "$asset" == */* ]]; then asset="${asset%/*}/${BASH_REMATCH[1]}"; else asset="${BASH_REMATCH[1]}"; fi
         FOUND=yes
         ansi::out "Found file ${BOLD}${asset}${RESET_BOLD}"
       else
@@ -423,25 +424,29 @@ if [[ "$args_command" == "rename" ]]; then
   exit 0
 fi
 
-# download the asset
-if [[ "$FOUND" == "yes" ]] && [[ "$args_command" != "put" ]]; then
-  ansi::out "Downloading ${BOLD}${asset}${RESET_BOLD} from S3..."
-  aws s3 cp "s3://$JOT_AWS_S3_BUCKET/$asset" "$TMPDIR/$asset" --quiet
-else
-  touch "$TMPDIR/$asset"
+mkdir -p -- "$(dirname -- "$TMPDIR/$asset")"
+
+# download the asset; put replaces it, so it needs only the codecs in its name
+if [[ "$args_command" != "put" ]]; then
+  if [[ "$FOUND" == "yes" ]]; then
+    ansi::out "Downloading ${BOLD}${asset}${RESET_BOLD} from S3..."
+    aws s3 cp "s3://$JOT_AWS_S3_BUCKET/$asset" "$TMPDIR/$asset" --quiet
+  else
+    touch "$TMPDIR/$asset"
+  fi
 fi
 
 file_name="$asset"
 extensions=()
 
 # decode the asset
-while true; do
+while [[ "$file_name" == *.* ]]; do
   file_ext="${file_name##*.}"
   file_short="${file_name%.*}"
   if ! do_command t "$file_ext"; then
     break
   fi
-  do_command d "$file_ext" "$file_short"
+  if [[ "$args_command" != "put" ]]; then do_command d "$file_ext" "$file_short"; fi
   file_name="$file_short"
   extensions+=("$file_ext")
 done
@@ -456,7 +461,7 @@ if [[ "$args_command" == "get" ]]; then
       exit 1
     fi
     ansi::out "Copying directory ${BOLD}${asset}${RESET_BOLD} to ${BOLD}${local_file_name}/${RESET_BOLD}..."
-    cp -r "$TMPDIR/$file_name" "${local_file_name}"
+    cp -a "$TMPDIR/$file_name" "${local_file_name}"
   else
     ansi::out "Copying ${BOLD}${asset}${RESET_BOLD} to ${BOLD}${local_file_name}${RESET_BOLD}..."
     cp -i "$TMPDIR/$file_name" "${local_file_name}"
@@ -465,11 +470,9 @@ if [[ "$args_command" == "get" ]]; then
 fi
 
 if [[ "$args_command" == "put" ]]; then
-  parent_dir="$(dirname -- "$TMPDIR/$file_name")"
-  [ -d "$parent_dir" ] || mkdir -p -- "$parent_dir"
   if [[ -d "$local_file_name" ]]; then
     ansi::out "Copying directory ${BOLD}${local_file_name}${RESET_BOLD} to ${BOLD}${file_name}/${RESET_BOLD}..."
-    cp -r "$local_file_name" "$TMPDIR/$file_name"
+    cp -a "$local_file_name" "$TMPDIR/$file_name"
   elif [[ -f "$local_file_name" ]]; then
     ansi::out "Copying ${BOLD}${local_file_name}${RESET_BOLD} to ${BOLD}${file_name}${RESET_BOLD}..."
     cp "$local_file_name" "$TMPDIR/$file_name"

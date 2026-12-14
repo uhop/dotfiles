@@ -89,6 +89,7 @@ dotfiles/                                          # chezmoi source directory
 ├── tests/bashrc/                                  # which node ~/.bashrc finds, and when nvm resolves its default again
 ├── tests/dir-stack/                               # tests for zpush, zp, zpop, and zdirs
 ├── tests/git-hooks/                               # tests for the secret scan on commit, git am, and merge
+├── tests/jot/                                     # jot puts, gets, edits, and renames files and folders, and jot-bundle and jot-deploy
 ├── tests/pc-curl/                                 # tests for pc-curl's key and its waits on a 429 and an outage
 ├── tests/noclobber/                               # scripts under `set -C` write to files that exist already
 ├── tests/tmp-paths/                               # no deployed script names a fixed file in /tmp
