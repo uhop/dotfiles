@@ -207,7 +207,7 @@ Sweeps, meaning a parent-directory target (`dcm ~/servers`, `dcms`, `daily`, `we
 
 Status classes: `✓` running; `○` stopped (under `restart: always` / `unless-stopped` an exited container was stopped by hand, since the daemon restarts a crash; under `no` / `on-failure`, exit 0, 137, and 143 read as stopped); no symbol, warning colour: unhealthy, or restarted by the daemon in the last 24 h; `✗` in trouble: `restarting` (a crash loop) or `crashed`. Trouble is read from the state before an update, so a crash the update fixes is still reported once; it fails the stack's playbash section and, under playbash, files a `container-trouble` action event, which is what `notify-playbash` mails. Multi-stack runs end with `Results: N succeeded, M failed[, K skipped]`.
 
-`docker compose pull --ignore-buildable` skips services with a `build:` block. On Linux a `permission denied` / `cannot kill container` failure triggers `sudo aa-remove-unknown` and one retry; the eager path is `upd`/`cln` detecting an AppArmor upgrade. Wiki: `dcm`.
+`docker compose pull --ignore-buildable` skips services with a `build:` block. A pull that fails is tried again after 5 s and then 15 s; a third failure fails the stack, and Ctrl-C (exit 130) is final at once. On Linux a `permission denied` / `cannot kill container` failure triggers `sudo aa-remove-unknown` and one retry; the eager path is `upd`/`cln` detecting an AppArmor upgrade. Wiki: `dcm`.
 
 ### playbash
 
@@ -383,15 +383,15 @@ Commands:
 - `jot` — list files (default)
 - `jot file.md.gz.age` / `jot edit file` / `jot e file` — edit file
 - `jot list [prefix]` / `jot l [prefix]` — list files
-- `jot get file` / `jot g file` — download to current directory
+- `jot get file` / `jot g file` — download to current directory; a name that isn't in the bucket is an error (only `edit` creates one)
 - `jot put local_file remote_name` / `jot p ...` — upload file
 - `jot delete file` / `jot del file` / `jot rm file` / `jot d file` — delete
 - `jot rename old new` / `jot mv old new` / `jot r old new` — rename
 
 Options:
 - `-x, --exact` — exact file name match (not prefix)
-- `-y, --yes` — create new file without confirmation
-- `-n, --no` — don't create new file
+- `-y, --yes` — don't ask: `edit` creates a new file, `put` and `rename` replace an existing one
+- `-n, --no` — don't create a new file or replace an existing one
 - `-v, --version`, `-h, --help`
 
 Environment variables:

@@ -95,6 +95,7 @@ dotfiles/                              # chezmoi source directory
 │   ├── detect-distro.sh               # bootstrap detection library (identity + capabilities + resolver)
 │   └── detect-packages.sh             # candidate tables (logical-cap → mgr:pkg tuples) for the resolver
 ├── tests/bashrc/                      # which node ~/.bashrc finds, and when nvm resolves its default again (bash tests/bashrc/run-tests.sh)
+├── tests/dcm/                         # dcm pulls again after a pull that failed (bash tests/dcm/run-tests.sh)
 ├── tests/detect/                      # unit tests for the detection library
 ├── tests/dir-stack/                   # tests for zpush, zp, zpop, and zdirs from dot_bash_aliases (bash tests/dir-stack/run-tests.sh)
 ├── tests/git-hooks/                   # tests for the secret scan on commit, git am, and merge, and for pre-push (bash tests/git-hooks/run-tests.sh)

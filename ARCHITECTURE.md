@@ -87,6 +87,7 @@ dotfiles/                                          # chezmoi source directory
 │   └── detect-packages.sh                         # candidate tables: logical capability → ordered mgr:pkg tuples
 │
 ├── tests/bashrc/                                  # which node ~/.bashrc finds, and when nvm resolves its default again
+├── tests/dcm/                                     # dcm pulls again after a pull that failed
 ├── tests/dir-stack/                               # tests for zpush, zp, zpop, and zdirs
 ├── tests/git-hooks/                               # tests for the secret scan on commit, git am, and merge
 ├── tests/jot/                                     # jot puts, gets, edits, and renames files and folders, and jot-bundle and jot-deploy

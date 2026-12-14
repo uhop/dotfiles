@@ -10,7 +10,7 @@ script_name=$(basename "$0")
 
 deps::need aws
 
-args::program "$script_name" "1.2.3" "Encrypted notes editor using S3" "https://github.com/uhop/dotfiles/wiki/jot"
+args::program "$script_name" "1.2.4" "Encrypted notes editor using S3" "https://github.com/uhop/dotfiles/wiki/jot"
 
 args_program_header="${BOLD}Jot${RESET_BOLD} reads and writes notes as text files using S3 as storage.
 Files are decoded by extension (e.g. ${BOLD}.gz.age${RESET_BOLD} is decrypted then decompressed)."
@@ -25,8 +25,8 @@ args::option "delete, del, rm, d" "Delete file in the S3 bucket" "file_name"
 args::option "rename, mv, r" "Rename file in the S3 bucket" "from_name to_name"
 
 args::option "-x, --exact" "Exact file name match"
-args::option "-y, --yes" "Create new file without confirmation"
-args::option "-n, --no" "Don't create new file"
+args::option "-y, --yes" "Don't ask: create a new file on edit, replace an existing one on put and rename"
+args::option "-n, --no" "Don't create a new file or replace an existing one"
 args::option "-a, --as" "Codec chain to apply on put (e.g. gz.age); tar auto-prepended for directories" "chain"
 args::option "-f, --for" "Encrypt to named recipients (comma-separated); see JOT_RECIPIENTS_DIR" "names"
 args::option "-v, --version" "Show version"
@@ -193,9 +193,9 @@ if [[ "$FOUND" == "no" ]] && ! [[ -v args_options["-x"] ]] && [[ "$args_command"
     unset lines
 fi
 
-# creating file if it doesn't exist
+# only edit creates a file that doesn't exist
 if [[ "$FOUND" == "no" ]] && [[ "$args_command" != "put" ]]; then
-    if [[ "$args_command" == "delete" ]] || [[ "$args_command" == "rename" ]]; then
+    if [[ "$args_command" != "edit" ]]; then
       ansi::err "${ERROR}File ${REVERSE}$asset${RESET_REVERSE} does not exist.${RESET_ALL}"
       exit 1
     fi

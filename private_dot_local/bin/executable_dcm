@@ -12,7 +12,7 @@ deps::need docker jq
 
 # --- Program definition ---
 
-args::program "$script_name" "1.7.0" "Manage Docker Compose setups" "https://github.com/uhop/dotfiles/wiki/dcm"
+args::program "$script_name" "1.8.0" "Manage Docker Compose setups" "https://github.com/uhop/dotfiles/wiki/dcm"
 
 args_program_header="${BOLD}dcm${RESET_BOLD} manages Docker Compose service lifecycles
 with automatic AppArmor recovery on Linux. Optional per-stack scripts
@@ -183,6 +183,19 @@ run_compose() {
   fi
 
   return "$rc"
+}
+
+# A registry's refusal or a dropped connection often passes in seconds, and a
+# pull is safe to repeat. docker exits with 130 on Ctrl-C: that one is final.
+pull_images() {
+  local rc wait
+  for wait in 5 15 ''; do
+    rc=0
+    echoRun docker compose pull --ignore-buildable "$@" || rc=$?
+    if [ "$rc" -eq 0 ] || [ "$rc" -eq 130 ] || [ -z "$wait" ]; then return "$rc"; fi
+    ansi::warn "${WARN}The pull failed (exit $rc): trying again in ${wait}s...${RESET_ALL}"
+    sleep "$wait"
+  done
 }
 
 run_or_dry() {
@@ -438,7 +451,7 @@ cmd_update() (
     # --ignore-buildable: services with a `build:` block (locally-built
     # images, such as an app built from source) are skipped instead of failing the pull
     # with "pull access denied". Compose v2.13+.
-    echoRun docker compose pull --ignore-buildable ${services[@]+"${services[@]}"} || return $?
+    pull_images ${services[@]+"${services[@]}"} || return $?
     after="$(snapshot_images)"
     report_changes "$before" "$after"
   fi

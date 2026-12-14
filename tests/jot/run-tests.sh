@@ -127,6 +127,13 @@ check 'keeps what was there' is "$(opened note.md.age)" one
 refused() { ! jot put "$work/two" note.md.age -n; }
 check 'put over it with -n is refused' refused
 check 'and keeps what was there' is "$(opened note.md.age)" one
+missing() { # usage: missing <jot arguments...>; what S3 holds and this folder stay as they were
+  local before && before=$(command ls -A "$BUCKET" "$work/out")
+  ! answer y "$@" && command grep -q 'does not exist' "$work/log" && is "$(command ls -A "$BUCKET" "$work/out")" "$before"
+}
+check 'get of a missing name fails and makes no file' missing get absent.md.age
+check 'with -y too' missing get absent.md.age -y
+check 'and with -n' missing get absent.md.age -n
 check 'put a file with a chain' jot put "$work/one" chained --as zst.age -y
 check 'names it by the chain' is "$(opened chained.zst.age | zstd -dc)" one
 check 'a name that is a codec and no more' jot put "$work/one" gz -y

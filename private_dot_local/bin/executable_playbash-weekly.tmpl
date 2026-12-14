@@ -20,9 +20,9 @@ playbash_local
 # section for a guaranteed no-op. `docker info` is also non-zero when
 # docker isn't installed at all, so this covers docker-less hosts as well.
 if docker info &> /dev/null; then
-  playbash_section services    dcms weekly
+  playbash_section docker      dcms weekly
 fi
 
-playbash_section system        upd -cry
+playbash_section updates       upd -cry
 
 playbash_section_report
