@@ -105,6 +105,7 @@ The following tools are installed and aliased:
 - `etckeeper` &mdash; `git`-backed storage for `/etc` files (Linux only).
 - `mas` &mdash; Mac App Store CLI (not pre-installed).
 - `sshfs` &mdash; `sftp`-based user-level file system.
+- `nfs-common` &mdash; NFS client, which `mount-raid` uses (Linux only; `nfs-utils` with `dnf`).
 - `agrep` &mdash; fuzzy `grep` of the `tre` package.
 - `bandwhich`, `bmon` &mdash; real-time network monitoring.
 - `q` &mdash; a command-line DNS client.

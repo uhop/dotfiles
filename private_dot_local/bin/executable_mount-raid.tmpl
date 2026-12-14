@@ -8,7 +8,7 @@ shopt -s expand_aliases
 script_dir="$(dirname "$(readlink -f "$0")")"
 script_name=$(basename "$0")
 
-args::program "$script_name" "1.0.0" "Mounts a remote filesystem using NFS as ${BOLD}/media/raid${RESET_ALL}"
+args::program "$script_name" "1.0.1" "Mounts a remote filesystem using NFS as ${BOLD}/media/raid${RESET_ALL}"
 args_program_usage="${args_help_program}${args_program_name}${args_help_reset} ${args_help_option}[options]${args_help_reset} ${args_help_command_arg}<server-name>${args_help_reset}"
 
 args::option "-v, --version" "Show version"
@@ -27,5 +27,8 @@ fi
 
 ansi::out "${WARN}mount requires sudo: expect asking for the sudo password.${RESET_ALL}"
 
-OPTS="{{ if eq .osFamily "darwin" -}}noowners,tcp,rw,resvport,{{- end -}}hard,timeo=600,rsize=1048576,wsize=1048576 ${server_name}:/media/raid {{ if eq .osFamily "darwin" -}}/Volumes/raid{{- else -}}/media/raid{{- end}}"
+mount_point={{ if eq .osFamily "darwin" -}}/Volumes/raid{{- else -}}/media/raid{{- end }}
+if [ ! -d "$mount_point" ]; then echoRun "sudo mkdir -p $mount_point"; fi
+
+OPTS="{{ if eq .osFamily "darwin" -}}noowners,tcp,rw,resvport,{{- end -}}hard,timeo=600,rsize=1048576,wsize=1048576 ${server_name}:/media/raid ${mount_point}"
 echoRun "sudo mount -o $OPTS"
