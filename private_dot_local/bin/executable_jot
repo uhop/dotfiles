@@ -10,7 +10,7 @@ script_name=$(basename "$0")
 
 deps::need aws
 
-args::program "$script_name" "1.2.0" "Encrypted notes editor using S3" "https://github.com/uhop/dotfiles/wiki/jot"
+args::program "$script_name" "1.2.1" "Encrypted notes editor using S3" "https://github.com/uhop/dotfiles/wiki/jot"
 
 args_program_header="${BOLD}Jot${RESET_BOLD} reads and writes notes as text files using S3 as storage.
 Files are decoded by extension (e.g. ${BOLD}.gz.age${RESET_BOLD} is decrypted then decompressed)."
@@ -202,9 +202,9 @@ if [[ "$FOUND" == "no" ]] && [[ "$args_command" != "put" ]]; then
 fi
 
 AGE_KEY=${JOT_AGE_KEY:-~/.ssh/age.key}
-# Pick the first available standard SSH key (prefer modern) unless overridden.
+# Pick the first available standard SSH key unless overridden.
 if [[ -z "${JOT_SSH_PRV:-}" ]]; then
-  for _b in id_ed25519 id_rsa id_ecdsa; do
+  for _b in id_rsa id_ed25519 id_ecdsa; do
     if [[ -f "$HOME/.ssh/$_b" ]]; then
       JOT_SSH_PRV="$HOME/.ssh/$_b"
       [[ -z "${JOT_SSH_PUB:-}" && -f "$HOME/.ssh/$_b.pub" ]] && JOT_SSH_PUB="$HOME/.ssh/$_b.pub"

@@ -22,12 +22,12 @@
   {
     "cmd": "ssh-add",
     "desc": "Manage keys in ssh-agent",
-    "doc": "ssh-add -l                  — list loaded keys\nssh-add ~/.ssh/id_ed25519   — add a key\nssh-add -D                  — drop all keys\nssh-add -t 8h <key>         — load with 8h lifetime"
+    "doc": "ssh-add -l                  — list loaded keys\nssh-add ~/.ssh/id_rsa       — add a key\nssh-add -D                  — drop all keys\nssh-add -t 8h <key>         — load with 8h lifetime"
   },
   {
     "cmd": "ssh-keygen",
     "desc": "Generate / inspect SSH keys",
-    "doc": "ssh-keygen -t ed25519 -C \"you@example.com\"\nssh-keygen -t rsa -b 4096 -C \"...\"\nssh-keygen -y -f <privkey>  — extract public key\nssh-keygen -lf <pubkey>     — fingerprint"
+    "doc": "ssh-keygen -t rsa -b 4096 -C \"you@example.com\"\nssh-keygen -y -f <privkey>  — extract public key\nssh-keygen -lf <pubkey>     — fingerprint"
   },
   {
     "cmd": "ssh-copy-id",

@@ -62,13 +62,13 @@ find_public_key() {
     fi
     return
   fi
-  for candidate in ~/.ssh/id_ed25519.pub ~/.ssh/id_rsa.pub ~/.ssh/id_ecdsa.pub; do
+  for candidate in ~/.ssh/id_rsa.pub ~/.ssh/id_ed25519.pub ~/.ssh/id_ecdsa.pub; do
     if [ -f "$candidate" ]; then
       echo "$candidate"
       return
     fi
   done
-  ansi::err "${ERROR}No SSH public key found. Generate one with: ssh-keygen -t ed25519${RESET_ALL}"
+  ansi::err "${ERROR}No SSH public key found. Generate one with: ssh-keygen -t rsa -b 4096${RESET_ALL}"
   exit 1
 }
 
