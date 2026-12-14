@@ -10,7 +10,7 @@ script_name=$(basename "$0")
 
 deps::need aws
 
-args::program "$script_name" "1.2.2" "Encrypted notes editor using S3" "https://github.com/uhop/dotfiles/wiki/jot"
+args::program "$script_name" "1.2.3" "Encrypted notes editor using S3" "https://github.com/uhop/dotfiles/wiki/jot"
 
 args_program_header="${BOLD}Jot${RESET_BOLD} reads and writes notes as text files using S3 as storage.
 Files are decoded by extension (e.g. ${BOLD}.gz.age${RESET_BOLD} is decrypted then decompressed)."
@@ -63,9 +63,27 @@ if [ -z "${JOT_AWS_S3_BUCKET:-}" ]; then
   exit 1
 fi
 
+# The AWS CLI waits 60 s on a silent connection by default; past these it tries again, three times in all.
+connect_timeout=(--cli-connect-timeout 5)
+timeouts=("${connect_timeout[@]}" --cli-read-timeout 5)
+
+s3_failed() {
+  ansi::err "${ERROR}Can't reach the bucket ${REVERSE}${JOT_AWS_S3_BUCKET}${RESET_REVERSE}, so nothing was changed.${RESET_ALL}"
+  if [[ -n "${1:-}" ]]; then echo "$1" >&2; fi
+  exit 1
+}
+
+# Only S3's own "not found" means that a name is free.
+asset_exists() {
+  local error
+  if error=$(aws s3api head-object --bucket "$JOT_AWS_S3_BUCKET" --key "$1" "${timeouts[@]}" 2>&1 >/dev/null); then return 0; fi
+  if [[ "$error" == *"(404)"* ]]; then return 1; fi
+  s3_failed "$error"
+}
+
 ansi::out "Using AWS bucket: ${BOLD}${JOT_AWS_S3_BUCKET}${RESET_BOLD}"
 ansi::out "Testing access to the bucket..."
-if ! aws s3api head-bucket --bucket "$JOT_AWS_S3_BUCKET" &>/dev/null; then
+if ! aws s3api head-bucket --bucket "$JOT_AWS_S3_BUCKET" "${timeouts[@]}" &>/dev/null; then
   ansi::err "${ERROR}AWS bucket \"${REVERSE}$JOT_AWS_S3_BUCKET${RESET_REVERSE}\" is not accessible or does not exist. Please verify.${RESET_ALL}"
   exit 1
 fi
@@ -75,7 +93,7 @@ if [ -z "${1:-}" ] || [[ "$args_command" == "list" ]]; then
   echo
   ansi::out "Listing available files:"
   echo
-  if ! aws s3 ls "s3://$JOT_AWS_S3_BUCKET/$prefix"; then
+  if ! aws s3 ls "s3://$JOT_AWS_S3_BUCKET/$prefix" "${timeouts[@]}"; then
     ansi::warn "${ERROR}The previous command failed: make sure that the bucket ${REVERSE}${JOT_AWS_S3_BUCKET}${RESET_REVERSE} exists and accessible.${RESET_ALL}"
     exit 1
   fi
@@ -145,14 +163,15 @@ fi
 
 FOUND=yes
 ansi::out "Checking access to the file..."
-if ! aws s3api head-object --bucket "$JOT_AWS_S3_BUCKET" --key "$asset" &>/dev/null; then
+if ! asset_exists "$asset"; then
   FOUND=no
 fi
 
 # looking for a suitable file using the asset name as a prefix
 if [[ "$FOUND" == "no" ]] && ! [[ -v args_options["-x"] ]] && [[ "$args_command" != "put" ]] && [[ "$args_command" != "delete" ]] ; then
     ansi::out "Looking for a prefix ${BOLD}${asset}.${RESET_BOLD}"
-    listing=$(aws s3 ls "s3://${JOT_AWS_S3_BUCKET}/${asset}" || echo "")
+    # `aws s3 ls` exits with 1 when nothing matches, and higher when it fails.
+    listing=$(aws s3 ls "s3://${JOT_AWS_S3_BUCKET}/${asset}" "${timeouts[@]}") || (($? == 1)) || s3_failed
     set +e
     IFS=$'\n' read -r -d '' -a lines <<< "$listing"
     set -e
@@ -381,7 +400,7 @@ do_command() {
 
 if [[ "$args_command" == "delete" ]]; then
   ansi::out "Deleting ${BOLD}${asset}${RESET_BOLD} from S3..."
-  aws s3 rm "s3://$JOT_AWS_S3_BUCKET/$asset" --quiet
+  aws s3 rm "s3://$JOT_AWS_S3_BUCKET/$asset" --quiet "${connect_timeout[@]}"
   exit 0
 fi
 
@@ -394,7 +413,7 @@ if [[ "$args_command" == "rename" ]]; then
   if ! [[ -v args_options["-y"] ]]; then
     FOUND=yes
     ansi::out "Checking ${BOLD}${new_name}${RESET_BOLD}..."
-    if ! aws s3api head-object --bucket "$JOT_AWS_S3_BUCKET" --key "$new_name" &>/dev/null; then
+    if ! asset_exists "$new_name"; then
       FOUND=no
     fi
     if [[ "$FOUND" == "yes" ]]; then
@@ -420,7 +439,7 @@ if [[ "$args_command" == "rename" ]]; then
     fi
   fi
   ansi::out "Renaming ${BOLD}${asset}${RESET_BOLD} to ${BOLD}${new_name}${RESET_BOLD}..."
-  aws s3 mv "s3://$JOT_AWS_S3_BUCKET/$asset" "s3://$JOT_AWS_S3_BUCKET/$new_name" --quiet
+  aws s3 mv "s3://$JOT_AWS_S3_BUCKET/$asset" "s3://$JOT_AWS_S3_BUCKET/$new_name" --quiet "${connect_timeout[@]}"
   exit 0
 fi
 
@@ -430,7 +449,7 @@ mkdir -p -- "$(dirname -- "$TMPDIR/$asset")"
 if [[ "$args_command" != "put" ]]; then
   if [[ "$FOUND" == "yes" ]]; then
     ansi::out "Downloading ${BOLD}${asset}${RESET_BOLD} from S3..."
-    aws s3 cp "s3://$JOT_AWS_S3_BUCKET/$asset" "$TMPDIR/$asset" --quiet
+    aws s3 cp "s3://$JOT_AWS_S3_BUCKET/$asset" "$TMPDIR/$asset" --quiet "${connect_timeout[@]}"
   else
     touch "$TMPDIR/$asset"
   fi
@@ -533,4 +552,4 @@ done
 
 # upload the asset
 ansi::out "Uploading ${BOLD}${asset}${RESET_BOLD} to S3..."
-aws s3 cp "$TMPDIR/$asset" "s3://$JOT_AWS_S3_BUCKET/$asset" --quiet
+aws s3 cp "$TMPDIR/$asset" "s3://$JOT_AWS_S3_BUCKET/$asset" --quiet "${connect_timeout[@]}"

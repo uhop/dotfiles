@@ -43,9 +43,18 @@ done
 command cat >"$work/bin/aws" <<'EOF'
 #!/usr/bin/env bash
 local_path() { echo "${1/#s3:\/\/bucket\//$BUCKET/}"; }
+echo "$*" >>"$BUCKET.calls"
+if [[ " ${S3_DOWN:-} " == *" $2 "* ]]; then
+  echo 'aws: [ERROR]: Could not connect to the endpoint URL: "https://bucket.s3.amazonaws.com/"' >&2
+  exit 255
+fi
 case "$1 $2" in
   's3api head-bucket') ;;
-  's3api head-object') [[ -f $BUCKET/${6:?} ]] ;;
+  's3api head-object')
+    [[ -f $BUCKET/${6:?} ]] && exit
+    echo 'aws: [ERROR]: An error occurred (404) when calling the HeadObject operation: Not Found' >&2
+    exit 254
+    ;;
   's3 ls')
     path=${3#s3://bucket/} found=1
     folder= && [[ $path == */* ]] && folder=${path%/*}/
@@ -85,17 +94,23 @@ bucket_empty() { command rm -rf "${BUCKET:?}" "${work:?}/out" && command mkdir "
 opened() { age -d -i "$HOME/.ssh/age.key" "$BUCKET/$1" 2>/dev/null; }
 text() { command cat "$1" 2>/dev/null; }
 is() { [[ $1 == "$2" ]] || { printf 'got "%s", want "%s"\n' "$1" "$2" >>"$work/log"; return 1; }; }
-# Names, kinds, modes, dates to the minute (tar drops fractions of a second), and link targets.
-listing() { (builtin cd "$1" && command find . -printf '%P %y %m %TY-%Tm-%Td %TH:%TM %l\n' | LC_ALL=C command sort); }
-same_folder() { command diff -r "$1" "$2" >>"$work/log" 2>&1 && is "$(listing "$2")" "$(listing "$1")"; }
+# GNU's stat and macOS's take different options.
+if command stat -c %a / >/dev/null 2>&1; then
+  mode=(-c %a) details=(-c '%n %a %Y %N')
+else
+  mode=(-f %Lp) details=(-f '%N %Lp %m %Y')
+fi
+# Names, modes, dates to the second, and link targets.
+listing() { (builtin cd "$1" && command find . -exec stat "${details[@]}" {} + | LC_ALL=C command sort); }
+same_folder() { [[ -n $(listing "$1") ]] && command diff -r "$1" "$2" >>"$work/log" 2>&1 && is "$(listing "$2")" "$(listing "$1")"; }
 
 echo one >"$work/one" && echo two >"$work/two"
 source=$work/papers
 command mkdir -p "$source/old letters"
 echo tax >"$source/old letters/1999.txt" && echo key >"$source/secret" && command chmod 600 "$source/secret"
 command ln -s secret "$source/link"
-command touch -d '1999-04-15 12:00' "$source/old letters/1999.txt" "$source/old letters"
-command touch -d '2012-10-08 12:00' "$source"
+command touch -t 199904151200 "$source/old letters/1999.txt" "$source/old letters"
+command touch -t 201210081200 "$source"
 
 echo 'files'
 bucket_empty
@@ -136,7 +151,7 @@ check 'returns the one in the folder' is "$(text "$work/out/note.md")" one
 export EDITOR="$work/bin/editor"
 printf '#!/bin/sh\necho edited >>"$1"\n' >"$EDITOR" && command chmod +x "$EDITOR"
 check 'edit by the start of its name' jot edit sys/note
-check 'changes the one in the folder' is "$(opened sys/note.md.age | command paste -sd' ')" 'one edited'
+check 'changes the one in the folder' is "$(opened sys/note.md.age | command paste -sd' ' -)" 'one edited'
 check 'and leaves the one at the top' is "$(opened note.md.age)" two
 check 'edit a new file' jot edit sys/new.md.age -y
 check 'stores it in the folder' is "$(opened sys/new.md.age)" edited
@@ -145,6 +160,28 @@ check 'moves the one in the folder' test -f "$BUCKET/sys/renamed.md.age"
 printf '#!/bin/sh\n' >|"$EDITOR" && : >"$BUCKET.log"
 check 'edit without a change' jot edit sys/note
 check 'uploads nothing' is "$(command grep -c ' s3://' "$BUCKET.log")" 0
+
+echo 'S3 out of reach'
+bucket_empty
+jot put "$work/one" note.md.age -y
+printf '#!/bin/sh\necho edited >>"$1"\n' >|"$EDITOR"
+down() { # usage: down <aws operation> <jot arguments...>
+  local operation=$1 && shift
+  ! S3_DOWN=$operation run jot "$@" <<<$'y\ny' && command grep -q "Can't reach" "$work/log"
+}
+check 'put -y stops when it cannot see whether the name exists' down head-object put "$work/two" note.md.age -y
+check 'put stops too, and does not take the name as free' down head-object put "$work/two" note.md.age
+check 'and the note is as it was' is "$(opened note.md.age)" one
+check 'edit does not offer to create a note it cannot see' down head-object edit note.md.age
+check 'nor when the listing fails' down ls edit note
+check 'get stops' down head-object get note.md.age
+check 'rename stops when it cannot see the new name' down head-object rename note.md.age other.md.age
+check 'nothing was stored under another name' is "$(command ls "$BUCKET")" note.md.age
+check 'a missing name is still missing' jot edit new.md.age -n
+: >"$BUCKET.calls"
+jot put "$work/one" again.md.age -y && jot get again && jot list && answer y rename again.md.age moved.md.age && jot delete moved.md.age
+check 'every call gives up on a silent connection' is "$(command grep -vc -e '--cli-connect-timeout 5' "$BUCKET.calls")" 0
+check 'and the small ones on a silent answer' is "$(command grep -E '^s3api|^s3 ls' "$BUCKET.calls" | command grep -vc -e '--cli-read-timeout 5')" 0
 
 echo 'jot-bundle and jot-deploy'
 bucket_empty
@@ -155,8 +192,21 @@ check 'bundle again over it' run jot-bundle -m "$work/manifest" -y sys/myhost </
 command rm -rf "${HOME:?}/.tokens" "$HOME/.config/tool"
 check 'deploy' run jot-deploy --apply -y sys/myhost </dev/null
 check 'brings the file back' is "$(text "$HOME/.tokens")" token
-check 'with its mode' is "$(command stat -c %a "$HOME/.tokens" 2>/dev/null)" 600
+check 'with its mode' is "$(command stat "${mode[@]}" "$HOME/.tokens" 2>/dev/null)" 600
 check 'and the folder' is "$(text "$HOME/.config/tool/a")" a
+
+for root in sudo doas; do # bootstrap.sh turns sudo into doas where doas is set up
+  printf '#!/bin/bash\necho "$*" >>"%s/root"\n[[ $1 == chown ]] || "$@"\n' "$work" >"$work/bin/$root" && command chmod +x "$work/bin/$root"
+done
+: >"$work/root"
+printf '%s\n' '.tokens 640 nobody:nobody' '.config/tool/ 700 nobody:nobody' >|"$work/manifest"
+check "bundle another owner's files" run jot-bundle -m "$work/manifest" -y sys/owned </dev/null
+command rm -rf "${HOME:?}/.tokens" "$HOME/.config/tool"
+check 'deploy them' run jot-deploy --apply -y sys/owned </dev/null
+check 'sets the mode' is "$(command stat "${mode[@]}" "$HOME/.tokens" 2>/dev/null)" 640
+check 'and the owner' is "$(command grep -c '^chown.* nobody:nobody ' "$work/root")" 2
+# macOS takes a -- after the mode or the owner for a file name.
+check 'in an order macOS takes too' is "$(command grep -E '^ch(own|mod)' "$work/root" | command grep -vcE '^ch(own|mod)( -R)? -- ')" 0
 
 check 'no scratch folder is left behind' is "$(command ls "$TMPDIR")" ''
 

@@ -9,7 +9,7 @@ script_name=$(basename "$0")
 
 deps::need jot tar
 
-args::program "$script_name" "1.0.0" "Download a jot-bundle and install files per its embedded manifest" "https://github.com/uhop/dotfiles/wiki/jot#bundle-helpers"
+args::program "$script_name" "1.0.1" "Download a jot-bundle and install files per its embedded manifest" "https://github.com/uhop/dotfiles/wiki/jot#bundle-helpers"
 
 args_program_header="${BOLD}jot-deploy${RESET_BOLD} downloads a bundle uploaded by ${BOLD}jot-bundle${RESET_BOLD},
 reads the embedded manifest, and either reports the diff (default) or installs
@@ -159,22 +159,22 @@ while IFS= read -r line <&3 || [[ -n "$line" ]]; do
       if [[ "$is_dir" == yes ]]; then
         if [[ "$needs_sudo" == yes ]]; then
           sudo cp -a -- "$src_in_bundle" "$target"
-          sudo chmod "$mode" -- "$target"
-          [[ -n "$owner" ]] && sudo chown -R "$owner" -- "$target"
+          sudo chmod -- "$mode" "$target"
+          [[ -n "$owner" ]] && sudo chown -R -- "$owner" "$target"
           sudo_files+=("$path")
         else
           cp -a -- "$src_in_bundle" "$target"
-          chmod "$mode" -- "$target"
+          chmod -- "$mode" "$target"
         fi
       else
         if [[ "$needs_sudo" == yes ]]; then
           sudo cp -- "$src_in_bundle" "$target"
-          sudo chmod "$mode" -- "$target"
-          [[ -n "$owner" ]] && sudo chown "$owner" -- "$target"
+          sudo chmod -- "$mode" "$target"
+          [[ -n "$owner" ]] && sudo chown -- "$owner" "$target"
           sudo_files+=("$path")
         else
           cp -- "$src_in_bundle" "$target"
-          chmod "$mode" -- "$target"
+          chmod -- "$mode" "$target"
         fi
       fi
       ansi::out "  ${BOLD}+${RESET_BOLD} installed ${path} (mode ${mode}${owner:+, owner ${owner}})"
@@ -201,23 +201,23 @@ while IFS= read -r line <&3 || [[ -n "$line" ]]; do
       if [[ "$needs_sudo" == yes ]]; then
         sudo rm -rf -- "$target"
         sudo cp -a -- "$src_in_bundle" "$target"
-        sudo chmod "$mode" -- "$target"
-        [[ -n "$owner" ]] && sudo chown -R "$owner" -- "$target"
+        sudo chmod -- "$mode" "$target"
+        [[ -n "$owner" ]] && sudo chown -R -- "$owner" "$target"
         sudo_files+=("$path")
       else
         rm -rf -- "$target"
         cp -a -- "$src_in_bundle" "$target"
-        chmod "$mode" -- "$target"
+        chmod -- "$mode" "$target"
       fi
     else
       if [[ "$needs_sudo" == yes ]]; then
         sudo cp -- "$src_in_bundle" "$target"
-        sudo chmod "$mode" -- "$target"
-        [[ -n "$owner" ]] && sudo chown "$owner" -- "$target"
+        sudo chmod -- "$mode" "$target"
+        [[ -n "$owner" ]] && sudo chown -- "$owner" "$target"
         sudo_files+=("$path")
       else
         cp -- "$src_in_bundle" "$target"
-        chmod "$mode" -- "$target"
+        chmod -- "$mode" "$target"
       fi
     fi
     ansi::out "  ${BOLD}*${RESET_BOLD} overwrote ${path}"

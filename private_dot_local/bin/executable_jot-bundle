@@ -9,7 +9,7 @@ script_name=$(basename "$0")
 
 deps::need jot tar
 
-args::program "$script_name" "1.0.0" "Bundle system files per a manifest and upload via jot" "https://github.com/uhop/dotfiles/wiki/jot#bundle-helpers"
+args::program "$script_name" "1.0.1" "Bundle system files per a manifest and upload via jot" "https://github.com/uhop/dotfiles/wiki/jot#bundle-helpers"
 
 args_program_header="${BOLD}jot-bundle${RESET_BOLD} gathers files listed in a manifest, packs them
 into a tarball under a two-tier ${BOLD}home/${RESET_BOLD} + ${BOLD}root/${RESET_BOLD} layout,
@@ -106,7 +106,7 @@ while IFS= read -r line || [[ -n "$line" ]]; do
   if [[ "$is_dir" == yes ]]; then
     if [[ "$needs_sudo" == yes ]]; then
       sudo cp -a -- "$src" "$dest"
-      sudo chown -R "$(id -un):$(id -gn)" -- "$dest"
+      sudo chown -R -- "$(id -un):$(id -gn)" "$dest"
       sudo_files+=("$path")
     else
       cp -a -- "$src" "$dest"
@@ -114,7 +114,7 @@ while IFS= read -r line || [[ -n "$line" ]]; do
   else
     if [[ "$needs_sudo" == yes ]]; then
       sudo cp -- "$src" "$dest"
-      sudo chown "$(id -un):$(id -gn)" -- "$dest"
+      sudo chown -- "$(id -un):$(id -gn)" "$dest"
       sudo_files+=("$path")
     else
       cp -- "$src" "$dest"
