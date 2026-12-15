@@ -4,11 +4,8 @@
 #
 # Linux:   reads /run/reboot-required(.pkgs) — the standard apt /
 #          update-notifier-common marker.
-# macOS:   reads ~/.cache/playbash/macos-restart-pending which is
-#          written by upd after `softwareupdate` flagged a restart.
-#          The marker contains the boot time at write; if the current
-#          boot time differs (= the host has rebooted since), the
-#          marker is stale and gets cleared silently.
+# macOS:   names the updates macOS last saw that restart the Mac, and
+#          the command that installs them, since a reboot doesn't.
 #
 # Output is suitable for fastfetch's command module (empty → module
 # skipped) and for end-of-script reboot reminders in upd / cln.
@@ -22,14 +19,9 @@ case "$(uname -s)" in
     echo "${r:-pending updates}"
     ;;
   Darwin)
-    marker="${HOME}/.cache/playbash/macos-restart-pending"
-    [ -e "$marker" ] || exit 0
-    marker_boot=$(cat "$marker" 2>/dev/null || true)
-    current_boot=$(sysctl -n kern.boottime 2>/dev/null | sed 's/^{ sec = \([0-9]*\).*/\1/')
-    if [ -n "$current_boot" ] && [ "$marker_boot" = "$current_boot" ]; then
-      echo "macOS update"
-    else
-      rm -f "$marker"
-    fi
+    . ~/.local/libs/macos-updates.sh
+    macos_updates_waiting --no-scan | awk -F '\t' '
+      { names = names sep $2; sep = ", " }
+      END { if (names) print names " (run macos-update)" }'
     ;;
 esac

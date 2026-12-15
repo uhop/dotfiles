@@ -36,7 +36,6 @@ command ln -s "$libs" "$work/home/.local/share/libs"
 export HOME="$work/home" TMPDIR="$work/tmp" NOTIFY_EMAIL=dana@example.com PATH="$work/bin:$PATH"
 unset XDG_CACHE_HOME
 
-stub sysctl 'echo "{ sec = ${BOOT:-42}, usec = 154632 } Mon Nov  9 13:34:28 2026"'
 stub sendmail "command cat >>'$work/mail'"
 stub uname 'echo Darwin'
 stub launchctl 'exit 0'
@@ -48,14 +47,6 @@ mark_twice() { # usage: mark_twice <function> <marker>
   bash -c 'set -euCo pipefail; . "$1"; "$2"; "$2"' _ \
     "$repo/private_dot_local/libs/maintenance.sh" "$1" && [[ -e $HOME/.cache/playbash/$2 ]]
 }
-check 'a second macOS restart marks over the first' \
-  mark_twice maintenance::mark_macos_restart macos-restart-pending
-check 'the macOS marker holds the boot time' \
-  same "$(command cat "$HOME/.cache/playbash/macos-restart-pending")" 42
-pending="$repo/private_dot_local/bin/executable_restart-pending"
-check 'restart-pending reports the mark' same "$(sh "$pending")" 'macOS update'
-check 'after a restart it reports nothing' same "$(BOOT=43 sh "$pending")" ''
-check 'and clears the mark' test ! -e "$HOME/.cache/playbash/macos-restart-pending"
 check 'a second AppArmor upgrade marks over the first' \
   mark_twice maintenance::mark_apparmor_dirty needs-aa-cleanup
 

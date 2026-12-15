@@ -265,6 +265,19 @@ Updates: `apt` (Debian), `dnf` (Red Hat-like), `snap` (Debian), `flatpak`, `soft
 
 Sources `~/.local/libs/maintenance.sh` for `report_*` helpers and apt-history scanning. After the apt step, `maintenance::check_apt_since` diffs `/var/log/apt/history.log` since the pre-step snapshot and reacts: docker-related upgrades → restart-or-reboot, AppArmor upgrades → eager `aa-remove-unknown` + recovery marker file at `~/.cache/playbash/needs-aa-cleanup`, `/run/reboot-required` → `report_reboot` with the package list as the reason. All events flow into `$PLAYBASH_REPORT` when running under `playbash`.
 
+On macOS, `upd` installs the updates that need no restart. For one that restarts the Mac, playbash's step starts the download in the background and reports it; `macos-update` installs it.
+
+### macos-update
+
+Installs the waiting macOS update and restarts the Mac, with a password asked for and checked first. macOS on Apple silicon only; run it in a terminal, or with `ssh -t HOST macos-update`.
+
+Usage: `macos-update [options] [label]`
+
+- `label` — which update to install when several wait; without it the script lists their labels and stops
+- `-v, --version`, `-h, --help`
+
+`restart-pending`, which the terminal greeting and the last line of `upd` and `cln` show, names the waiting update and this command. Both read the list through `~/.local/libs/macos-updates.sh`.
+
 ### cln
 
 System cleanup. Template: `executable_cln.tmpl`.

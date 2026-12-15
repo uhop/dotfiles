@@ -55,6 +55,7 @@ dotfiles/                                          # chezmoi source directory
 │   │   ├── executable_cdn-inv                     # CloudFront invalidation CLI (list/find/invalidate by domain alias)
 │   │   ├── executable_ghmeta                      # sync package.json description/keywords ↔ GitHub About/topics
 │   │   ├── executable_jot                         # encrypted S3 notes
+│   │   ├── executable_macos-update                # install the waiting macOS update and restart (macOS only)
 │   │   ├── executable_mount-raid.tmpl             # NFS mount helper
 │   │   ├── executable_ollama-sync                 # update ollama models
 │   │   ├── executable_pick                        # interactive command reference (fzf)
@@ -72,6 +73,7 @@ dotfiles/                                          # chezmoi source directory
 │   │   ├── bootstrap.sh                           # options.bash bootstrap
 │   │   ├── detect-distro.sh.tmpl                  # → detect-distro.sh (detection library inlined from .chezmoitemplates/)
 │   │   ├── detect-packages.sh.tmpl                # → detect-packages.sh (candidate tables)
+│   │   ├── macos-updates.sh                       # the macOS updates that wait for a restart
 │   │   └── maintenance.sh                         # report_reboot/warn/action + apt-history scan
 │   │                                              # (sourced by upd, cln; double-emits to stdout
 │   │                                              # AND $PLAYBASH_REPORT JSON-lines sidecar)
@@ -134,6 +136,7 @@ executable_jot                ← encrypted S3 notes (age, brotli, gzip, etc.)
 executable_cxop               ← compression pre-processor (gzip/brotli/zstd sibling variants for HTTP content-negotiation)
 executable_cdn-inv            ← CloudFront invalidation CLI (list/find/invalidate by domain alias)
 executable_ghmeta             ← sync package.json description/keywords ↔ GitHub About/topics
+executable_macos-update       ← installs the waiting macOS update and restarts the Mac → macos-updates.sh
 executable_mount-raid.tmpl    ← NFS mount
 executable_ollama-sync        ← ollama model updater
 executable_pick               ← interactive command reference (fzf)

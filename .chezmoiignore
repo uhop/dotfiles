@@ -21,3 +21,7 @@ wiki
 {{ if ne .osFamily "linux" }}
 .config/systemd
 {{ end }}
+{{ if ne .osFamily "darwin" }}
+.local/bin/macos-update
+.local/libs/macos-updates.sh
+{{ end }}

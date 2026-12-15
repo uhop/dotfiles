@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+
+set -euCo pipefail
+shopt -s expand_aliases
+
+. ~/.local/libs/bootstrap.sh
+. ~/.local/libs/macos-updates.sh
+
+script_name=$(basename "$0")
+
+args::program "$script_name" "1.0.0" "Install the waiting macOS update and restart the Mac" "https://github.com/uhop/dotfiles/wiki/Utilities#macos-update"
+args_program_usage="${args_help_program}${args_program_name}${args_help_reset} ${args_help_option}[options]${args_help_reset} ${args_help_command_arg}[label]${args_help_reset}"
+
+args::option "-v, --version" "Show version"
+args::option "-h, --help" "Show help"
+args::option "--bash-completion" "Show bash completion"
+
+args::parse "$@"
+set -- "${args_cleaned[@]}"
+
+die() {
+  ansi::err "${ERROR}$1${RESET_ALL}"
+  exit 1
+}
+
+[[ $(uname -s) == Darwin ]] || die "it installs macOS updates, so it runs on a Mac"
+[[ -t 0 ]] || die "it asks for your password, so it needs a terminal: ssh -t HOST $script_name"
+
+waiting=$(macos_updates_waiting) || die "softwareupdate could not list the updates"
+if [[ -z $waiting ]]; then
+  ansi::out "No macOS update is waiting."
+  exit 0
+fi
+
+if [[ $# -gt 0 ]]; then
+  update=$(awk -F '\t' -v label="$1" '$1 == label' <<<"$waiting")
+  [[ -n $update ]] || die "no such update is waiting: $1"
+else
+  update=$waiting
+fi
+if [[ $update == *$'\n'* ]]; then
+  ansi::out "Several updates are waiting. Name one:"
+  cut -f1 <<<"$update" | sed "s/.*/  $script_name '&'/"
+  exit 1
+fi
+label=${update%%$'\t'*} title=${update#*$'\t'}
+
+host=$(hostname -s)
+ansi::out "This installs ${BOLD}${title}${RESET_ALL} and restarts ${host}."
+for try in 1 2 3; do
+  IFS= read -rsp "Password for $(id -un) on ${host}: " password
+  echo
+  # softwareupdate checks it only after the download, so sudo does first;
+  # `command` passes by bootstrap.sh's alias, since doas reads no stdin
+  command sudo -k
+  if printf '%s\n' "$password" | command sudo -S -p '' -v 2>/dev/null; then break; fi
+  if ((try == 3)); then die "wrong password"; fi
+  ansi::out "${WARN}wrong password, try again${RESET_ALL}"
+done
+
+printf '%s\n' "$password" | command sudo softwareupdate -i "$label" --user "$(id -un)" --stdinpass -R

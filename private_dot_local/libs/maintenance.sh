@@ -39,21 +39,12 @@ report_reboot() {
 #   `report_reboot` fired earlier from check_apt_since. Cross-platform
 #   via the `restart-pending` helper.
 maintenance::reboot_reminder() {
-  local reason
+  local reason how=" (run ${ITALIC}sudo reboot${RESET_ALL}${WARN})"
   reason=$(restart-pending 2>/dev/null) || return 0
   [ -n "$reason" ] || return 0
-  ansi::out "${WARN}↻ Reboot required: ${reason} (run ${ITALIC}sudo reboot${RESET_ALL}${WARN})${RESET_ALL}"
-}
-
-# macOS restart marker. Written by upd's darwin block when softwareupdate
-# flags a restart-required update. Stamped with the current boot time so
-# a reboot implicitly invalidates it; `restart-pending` clears the marker
-# when boot time has moved on.
-MACOS_RESTART_MARKER=${MACOS_RESTART_MARKER:-${XDG_CACHE_HOME:-$HOME/.cache}/playbash/macos-restart-pending}
-
-maintenance::mark_macos_restart() {
-  mkdir -p "$(dirname "$MACOS_RESTART_MARKER")"
-  sysctl -n kern.boottime 2>/dev/null | sed 's/^{ sec = \([0-9]*\).*/\1/' >| "$MACOS_RESTART_MARKER"
+  # on a Mac the reason names its own command
+  if [ "$(uname -s)" = Darwin ]; then how=''; fi
+  ansi::out "${WARN}↻ Reboot required: ${reason}${how}${RESET_ALL}"
 }
 
 # report_warn MSG [--target X]

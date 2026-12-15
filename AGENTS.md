@@ -65,6 +65,7 @@ dotfiles/                              # chezmoi source directory
 │   │   ├── executable_cdn-inv         # CloudFront invalidation CLI (list/find/invalidate by domain alias)
 │   │   ├── executable_ghmeta          # Sync package.json description/keywords ↔ GitHub About/topics
 │   │   ├── executable_jot             # Encrypted S3 notes editor
+│   │   ├── executable_macos-update    # Install the waiting macOS update and restart (macOS only)
 │   │   ├── executable_mount-raid.tmpl # NFS mount helper
 │   │   ├── executable_ollama-sync     # Update all ollama models
 │   │   ├── executable_pick            # Interactive command reference (fzf)
@@ -82,6 +83,7 @@ dotfiles/                              # chezmoi source directory
 │   │   ├── bootstrap.sh               # Sources options.bash core modules
 │   │   ├── detect-distro.sh.tmpl      # → ~/.local/libs/detect-distro.sh (detection library, inlined from .chezmoitemplates/)
 │   │   ├── detect-packages.sh.tmpl    # → ~/.local/libs/detect-packages.sh (candidate tables)
+│   │   ├── macos-updates.sh           # the macOS updates that wait for a restart, for restart-pending and macos-update
 │   │   └── maintenance.sh             # report_reboot/warn/action helpers + apt-history scanning
 │   │                                  # (sourced by upd, cln; writes both colored output and
 │   │                                  # JSON-lines events to $PLAYBASH_REPORT when set)
@@ -100,6 +102,7 @@ dotfiles/                              # chezmoi source directory
 ├── tests/dir-stack/                   # tests for zpush, zp, zpop, and zdirs from dot_bash_aliases (bash tests/dir-stack/run-tests.sh)
 ├── tests/git-hooks/                   # tests for the secret scan on commit, git am, and merge, and for pre-push (bash tests/git-hooks/run-tests.sh)
 ├── tests/jot/                         # jot puts, gets, edits, and renames files and folders, and jot-bundle and jot-deploy (bash tests/jot/run-tests.sh)
+├── tests/macos-update/               # macos-update checks the password and installs; the restart notices name the update (bash tests/macos-update/run-tests.sh)
 ├── tests/pc-curl/                  # tests for pc-curl's key and its waits on a 429 and an outage (bash tests/pc-curl/run-tests.sh)
 ├── tests/noclobber/                   # scripts under `set -C` write to files that exist already (bash tests/noclobber/run-tests.sh)
 ├── tests/tmp-paths/                   # no deployed script names a fixed file in /tmp; use mktemp (bash tests/tmp-paths/run-tests.sh)
